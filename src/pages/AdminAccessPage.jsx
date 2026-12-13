@@ -79,6 +79,11 @@ const GRANULAR_MODULES = [
     label: "Quotations",
     actions: ["view", "create", "edit", "delete", "export"],
   },
+  {
+    key: "offer_letters",
+    label: "Offer Letters",
+    actions: ["view", "create", "edit", "delete", "export"],
+  },
   { key: "reports", label: "Reports", actions: ["view", "export"] },
   { key: "notifications", label: "Notifications", actions: ["view", "create"] },
   { key: "remarks", label: "Remarks", actions: ["view", "create", "edit"] },

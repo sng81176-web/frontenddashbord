@@ -752,8 +752,10 @@ export default function PayrollPage() {
                         const basic = s.basic || 0;
                         const hra = s.hra || 0;
                         const allow = s.allowances || 0;
+                        const bonus = s.bonus || 0;
+                        const otherEarnings = s.otherEarnings || 0;
                         const ded = (s.pfDeduction || 0) + (s.esiDeduction || 0) + (s.profTax || 0) + (s.tds || 0) + (s.advance || 0) + (s.otherDeductions || 0);
-                        const net = emp.salary || Math.max(0, basic + hra + allow - ded);
+                        const net = emp.salary ?? Math.max(0, basic + hra + allow + bonus + otherEarnings - ded);
 
                         return (
                           <tr key={emp._id} style={{ borderBottom: '1px solid #f1f5f9' }}>

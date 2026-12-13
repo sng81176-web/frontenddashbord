@@ -197,6 +197,17 @@ export default function EmployeesPage() {
     return () => clearTimeout(timer);
   }, [fetchEmployees]);
 
+  useEffect(() => {
+    const handleEntitySync = (e) => {
+      const entity = e?.detail?.entity;
+      if (entity === 'salary' || entity === 'employee') {
+        fetchEmployees();
+      }
+    };
+    window.addEventListener('ems_entity_changed', handleEntitySync);
+    return () => window.removeEventListener('ems_entity_changed', handleEntitySync);
+  }, [fetchEmployees]);
+
   const handleToggleStatus = async () => {
     if (!confirm) return;
     setToggling(true);

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import AdminLayout from '../../layouts/AdminLayout';
+import AdminAppLayout from '../layouts/AdminAppLayout';
 import ConfirmModal from '../../components/ConfirmModal';
 import api from '../../services/api';
 import {
@@ -91,6 +92,10 @@ const EXACT_15_RULES = [
 
 export default function AdminOfferLettersPage({ subRoute = 'list', offerLetterId = null }) {
   const navigate = useNavigate();
+  const location = useLocation();
+  const isAdminPortal = location.pathname.startsWith('/admin');
+  const ResolvedLayout = isAdminPortal ? AdminAppLayout : AdminLayout;
+  const basePath = isAdminPortal ? '/admin/offer-letters' : '/super-admin/offer-letters';
   const [offerLetters, setOfferLetters] = useState([]);
   const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -277,7 +282,7 @@ export default function AdminOfferLettersPage({ subRoute = 'list', offerLetterId
         }
       }
       fetchOfferLetters();
-      navigate('/super-admin/offer-letters');
+      navigate(basePath);
     } catch (err) {
       alert(err.response?.data?.message || 'Failed to save offer letter.');
     } finally {
@@ -339,7 +344,7 @@ export default function AdminOfferLettersPage({ subRoute = 'list', offerLetterId
   });
 
   return (
-    <AdminLayout title={subRoute === 'create' ? 'Create Offer Letter' : subRoute === 'edit' ? 'Edit Offer Letter' : subRoute === 'view' ? 'Offer Letter Preview' : 'Offer Letters Management'}>
+    <ResolvedLayout title={subRoute === 'create' ? 'Create Offer Letter' : subRoute === 'edit' ? 'Edit Offer Letter' : subRoute === 'view' ? 'Offer Letter Preview' : 'Offer Letters Management'}>
       {/* Sub-route: Create / Edit Form */}
       {(subRoute === 'create' || subRoute === 'edit') && (
         <div style={styles.cardForm}>
@@ -348,7 +353,7 @@ export default function AdminOfferLettersPage({ subRoute = 'list', offerLetterId
               <h2 style={styles.formTitle}>{subRoute === 'edit' ? 'Edit Offer Letter' : 'Create Offer Letter'}</h2>
               <p style={{ color: '#64748B', fontSize: 13, margin: '2px 0 0 0' }}>Generate company branded employment agreement</p>
             </div>
-            <button onClick={() => navigate('/super-admin/offer-letters')} style={styles.secondaryBtn}>← Cancel</button>
+            <button onClick={() => navigate(basePath)} style={styles.secondaryBtn}>← Cancel</button>
           </div>
 
           <form onSubmit={handleSaveOfferLetter} style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
@@ -432,7 +437,7 @@ export default function AdminOfferLettersPage({ subRoute = 'list', offerLetterId
             </div>
 
             <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end', marginTop: 10 }}>
-              <button type="button" onClick={() => navigate('/super-admin/offer-letters')} style={styles.secondaryBtn}>Cancel</button>
+              <button type="button" onClick={() => navigate(basePath)} style={styles.secondaryBtn}>Cancel</button>
               <button type="submit" disabled={submitting} style={styles.primaryBtn}>
                 {submitting ? 'Generating...' : 'Save & Generate Offer Letter'}
               </button>
@@ -474,7 +479,7 @@ export default function AdminOfferLettersPage({ subRoute = 'list', offerLetterId
                 ✉️ {emailSending ? 'Sending...' : 'Email to Candidate'}
               </button>
               <button onClick={() => printOfferLetterPdf(selectedOffer)} style={styles.primaryBtn}>🖨️ Download PDF</button>
-              <button onClick={() => navigate('/super-admin/offer-letters')} style={styles.secondaryBtn}>Back to List</button>
+              <button onClick={() => navigate(basePath)} style={styles.secondaryBtn}>Back to List</button>
             </div>
           </div>
 
@@ -612,7 +617,7 @@ export default function AdminOfferLettersPage({ subRoute = 'list', offerLetterId
               </select>
             </div>
 
-            <button onClick={() => navigate('/super-admin/offer-letters/create')} style={styles.primaryBtn}>
+            <button onClick={() => navigate(`${basePath}/create`)} style={styles.primaryBtn}>
               + Create Offer Letter
             </button>
           </div>
@@ -661,7 +666,7 @@ export default function AdminOfferLettersPage({ subRoute = 'list', offerLetterId
                         </td>
                         <td style={styles.td}>
                           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                            <button onClick={() => navigate(`/super-admin/offer-letters/${o._id}`)} style={styles.actionBtn} title="View / PDF">
+                            <button onClick={() => navigate(`${basePath}/${o._id}`)} style={styles.actionBtn} title="View / PDF">
                               👁️ View
                             </button>
                             <button onClick={() => handleSendEmail(o._id)} style={{ ...styles.actionBtn, color: '#7A131A' }} title="Send Email">
@@ -917,7 +922,7 @@ export default function AdminOfferLettersPage({ subRoute = 'list', offerLetterId
           </div>
         </div>
       )}
-    </AdminLayout>
+    </ResolvedLayout>
   );
 }
 

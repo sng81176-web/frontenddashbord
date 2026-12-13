@@ -48,6 +48,7 @@ const CandidateOfferAcceptancePage = lazy(
 import Admin403 from "./admin/components/Admin403";
 import Admin404 from "./admin/components/Admin404";
 import AdminProtectedRoute from "./admin/components/AdminProtectedRoute";
+import AdminAppLayout from "./admin/layouts/AdminAppLayout";
 
 const AdminLoginPage = lazy(() => import("./admin/pages/AdminLoginPage"));
 const AdminDashboardPage = lazy(
@@ -679,7 +680,7 @@ export default function App() {
                 path="/admin/tasks"
                 element={
                   <AdminProtectedRoute permissionKey="tasks">
-                    <TaskManagementPage />
+                    <TaskManagementPage LayoutComponent={AdminAppLayout} />
                   </AdminProtectedRoute>
                 }
               />

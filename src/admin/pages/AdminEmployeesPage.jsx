@@ -59,6 +59,7 @@ export default function AdminEmployeesPage({ subRoute = 'list', employeeId = nul
       socket.on('user_registered', handleUpdate);
       socket.on('dashboard_updated', handleUpdate);
       socket.on('employee_updated', handleUpdate);
+      socket.on('salary_changed', handleUpdate);
     } catch (err) {
       console.warn('Socket listener error on AdminEmployeesPage:', err);
     }
