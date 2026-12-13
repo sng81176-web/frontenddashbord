@@ -42,7 +42,7 @@ export default function AdminEmployeesPage({ subRoute = 'list', employeeId = nul
   const [salaryModalEmp, setSalaryModalEmp] = useState(null);
   const [salaryForm, setSalaryForm] = useState({
     basicSalary: 25000,
-    allowances: 2000,
+    allowances: 0,
     hra: 0,
     effectiveFrom: new Date().toISOString().split('T')[0],
   });
@@ -80,9 +80,9 @@ export default function AdminEmployeesPage({ subRoute = 'list', employeeId = nul
   const handleOpenSalaryModal = (emp) => {
     setSalaryModalEmp(emp);
     setSalaryForm({
-      basicSalary: emp.salaryStructure?.basic || emp.salary || 25000,
-      allowances: emp.salaryStructure?.allowances || 2000,
-      hra: emp.salaryStructure?.hra || 0,
+      basicSalary: emp.salaryStructure?.basic ?? emp.salary ?? 25000,
+      allowances: emp.salaryStructure?.allowances ?? 0,
+      hra: emp.salaryStructure?.hra ?? 0,
       effectiveFrom: emp.salaryStructure?.effectiveDate ? new Date(emp.salaryStructure.effectiveDate).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
     });
   };
@@ -524,7 +524,7 @@ export default function AdminEmployeesPage({ subRoute = 'list', employeeId = nul
 
                               {isPending || !isActiveAccess ? (
                                 <button
-                                  onClick={() => handleUpdateAccessStatus(emp._id, 'ACTIVE')}
+                                  onClick={() => handleUpdateAccessStatus(emp._id, 'APPROVED')}
                                   style={{ ...styles.actionBtn, background: '#16A34A', color: '#FFFFFF', borderColor: '#16A34A' }}
                                 >
                                   Approve Access
