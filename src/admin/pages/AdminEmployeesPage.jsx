@@ -375,36 +375,36 @@ export default function AdminEmployeesPage({ subRoute = 'list', employeeId = nul
 
           {/* Controls Bar */}
           {viewMode === 'active' && (
-          <div style={styles.controlsBar}>
-            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', flex: 1 }}>
-              <input
-                type="text"
-                placeholder="Search name, email, employee ID..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                style={styles.searchInput}
-              />
-              <select value={departmentFilter} onChange={(e) => setDepartmentFilter(e.target.value)} style={styles.select}>
-                {departments.map((d) => (
-                  <option key={d} value={d}>Dept: {d}</option>
-                ))}
-              </select>
-              <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} style={styles.select}>
-                <option value="ALL">Status: ALL</option>
-                <option value="ACTIVE">ACTIVE</option>
-                <option value="INACTIVE">INACTIVE</option>
-              </select>
-              <select value={sortField} onChange={(e) => setSortField(e.target.value)} style={styles.select}>
-                <option value="name">Sort by Name</option>
-                <option value="salary">Sort by Salary</option>
-                <option value="joiningDate">Sort by Joining Date</option>
-              </select>
-            </div>
+            <div style={styles.controlsBar}>
+              <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', flex: 1 }}>
+                <input
+                  type="text"
+                  placeholder="Search name, email, employee ID..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  style={styles.searchInput}
+                />
+                <select value={departmentFilter} onChange={(e) => setDepartmentFilter(e.target.value)} style={styles.select}>
+                  {departments.map((d) => (
+                    <option key={d} value={d}>Dept: {d}</option>
+                  ))}
+                </select>
+                <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} style={styles.select}>
+                  <option value="ALL">Status: ALL</option>
+                  <option value="ACTIVE">ACTIVE</option>
+                  <option value="INACTIVE">INACTIVE</option>
+                </select>
+                <select value={sortField} onChange={(e) => setSortField(e.target.value)} style={styles.select}>
+                  <option value="name">Sort by Name</option>
+                  <option value="salary">Sort by Salary</option>
+                  <option value="joiningDate">Sort by Joining Date</option>
+                </select>
+              </div>
 
-            <button onClick={() => navigate('/admin/employees/add')} style={styles.primaryBtn}>
-              + Add Employee
-            </button>
-          </div>
+              <button onClick={() => navigate('/admin/employees/add')} style={styles.primaryBtn}>
+                + Add Employee
+              </button>
+            </div>
           )}
 
           {/* Table */}

@@ -59,6 +59,26 @@ export const getEmployeeAdvanceSummary = async (employeeId) => {
   return response.data;
 };
 
+export const getEmployeeWiseSummary = async (params = {}) => {
+  const response = await api.get('/transactions/employee-summary', { params });
+  return response.data;
+};
+
+export const getEmployeePaymentDetails = async (employeeId, params = {}) => {
+  const response = await api.get(`/transactions/employee-summary/${employeeId}`, { params });
+  return response.data;
+};
+
+export const getClientWiseSummary = async (params = {}) => {
+  const response = await api.get('/transactions/client-summary', { params });
+  return response.data;
+};
+
+export const getClientPaymentDetails = async (clientKey, params = {}) => {
+  const response = await api.get(`/transactions/client-summary/${encodeURIComponent(clientKey)}`, { params });
+  return response.data;
+};
+
 export const updateAdvanceRecoverySettings = async (id, data) => {
   const response = await api.patch(`/transactions/${id}/recovery-settings`, data);
   return response.data;
