@@ -159,6 +159,44 @@ export default function CRMPage() {
   const [selectedLead, setSelectedLead] = useState(null);
   const [leadFilesSubmitting, setLeadFilesSubmitting] = useState(false);
   const [newLeadFiles, setNewLeadFiles] = useState([]);
+  const [showRemarksModal, setShowRemarksModal] = useState(false);
+  const [remarksLead, setRemarksLead] = useState(null);
+  const [remarkInput, setRemarkInput] = useState("");
+  const [remarkSaving, setRemarkSaving] = useState(false);
+
+  const openRemarksModal = (lead) => {
+    setRemarksLead(lead);
+    setRemarkInput(lead?.remarks || lead?.notes || "");
+    setShowRemarksModal(true);
+  };
+
+  const handleSaveRemark = async (e) => {
+    e.preventDefault();
+    if (!remarksLead?._id) return;
+    const trimmed = remarkInput.trim();
+    if (!trimmed) {
+      setError("Please enter a remark before saving.");
+      return;
+    }
+    try {
+      setRemarkSaving(true);
+      setError("");
+      const res = await api.put(`/crm/leads/${remarksLead._id}`, {
+        remarks: trimmed,
+      });
+      const updatedLead = res.data?.data || {
+        ...remarksLead,
+        remarks: trimmed,
+      };
+      setRemarksLead(updatedLead);
+      setSuccess(`Remark saved for ${remarksLead.name}.`);
+      fetchCRMData(false);
+    } catch (err) {
+      setError(err?.response?.data?.message || "Failed to save remark.");
+    } finally {
+      setRemarkSaving(false);
+    }
+  };
 
   // Form states
   const [leadForm, setLeadForm] = useState({
@@ -1228,51 +1266,56 @@ export default function CRMPage() {
                             <span style={{ color: "#9E978C" }}>—</span>
                           )}
                         </td>
-                        <td style={{ maxWidth: 200, fontSize: 12.5, color: "#334155" }}>
-                          <div style={{ display: "flex", alignItems: "center", gap: 6, justifyContent: "space-between" }}>
-                            <span
+                        <td style={{ minWidth: 240, maxWidth: 340, fontSize: 12.5, color: "#334155", verticalAlign: "top" }}>
+                          <div
+                            style={{
+                              background: lead.remarks || lead.notes ? "#F8FAFC" : "#FAFAFA",
+                              border: "1px solid #E2E8F0",
+                              borderRadius: 8,
+                              padding: "8px 10px",
+                              display: "flex",
+                              flexDirection: "column",
+                              gap: 6,
+                            }}
+                          >
+                            <div
                               style={{
                                 overflow: "hidden",
                                 textOverflow: "ellipsis",
                                 display: "-webkit-box",
-                                WebkitLineClamp: 2,
+                                WebkitLineClamp: 3,
                                 WebkitBoxOrient: "vertical",
-                                color: lead.remarks || lead.notes ? "#334155" : "#9E978C",
+                                lineHeight: 1.45,
+                                color: lead.remarks || lead.notes ? "#1E293B" : "#94A3B8",
+                                fontWeight: lead.remarks || lead.notes ? 500 : 400,
+                                wordBreak: "break-word",
                               }}
-                              title={lead.remarks || lead.notes || "No remarks"}
+                              title={lead.remarks || lead.notes || "No remarks added yet"}
                             >
-                              {lead.remarks || lead.notes || "—"}
-                            </span>
-                            {canEditLead && (
+                              {lead.remarks || lead.notes || "No remarks added yet"}
+                            </div>
+                            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
+                              <span style={{ fontSize: 11, color: "#64748B", fontWeight: 600 }}>
+                                {Array.isArray(lead.remarksHistory) && lead.remarksHistory.length > 0
+                                  ? `${lead.remarksHistory.length} ${lead.remarksHistory.length === 1 ? "entry" : "entries"}`
+                                  : "History"}
+                              </span>
                               <button
                                 type="button"
                                 className="btn btn-secondary"
-                                style={{ padding: "3px 7px", fontSize: 11, flexShrink: 0 }}
-                                title="Add / Edit Remark"
-                                onClick={async () => {
-                                  const nextRemark = window.prompt(
-                                    `Enter remark for ${lead.name}:`,
-                                    lead.remarks || lead.notes || ""
-                                  );
-                                  if (nextRemark === null) return;
-                                  try {
-                                    setError("");
-                                    await api.put(`/crm/leads/${lead._id}`, {
-                                      remarks: nextRemark.trim(),
-                                    });
-                                    setSuccess(`Remark updated for ${lead.name}.`);
-                                    fetchCRMData(false);
-                                  } catch (err) {
-                                    setError(
-                                      err?.response?.data?.message ||
-                                        "Failed to update remark."
-                                    );
-                                  }
+                                style={{
+                                  padding: "4px 10px",
+                                  fontSize: 11.5,
+                                  fontWeight: 600,
+                                  borderRadius: 6,
+                                  flexShrink: 0,
                                 }}
+                                title="View & Add Remarks"
+                                onClick={() => openRemarksModal(lead)}
                               >
-                                ✏️
+                                {canEditLead ? "💬 Add / Edit Remark" : "💬 View Remarks"}
                               </button>
-                            )}
+                            </div>
                           </div>
                         </td>
                         <td style={{ textAlign: "right" }}>
@@ -2610,6 +2653,124 @@ export default function CRMPage() {
                         >
                           Disconnect
                         </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Professional Remarks & Activity History Modal */}
+      {showRemarksModal && remarksLead && (
+        <div style={styles.modalBackdrop}>
+          <div style={{ ...styles.modalCard, maxWidth: 680 }}>
+            <div style={styles.modalHeader}>
+              <div>
+                <h2 style={styles.modalTitle}>
+                  💬 Lead Remarks & Activity History
+                </h2>
+                <p style={{ margin: "4px 0 0", fontSize: 12.5, color: "#64748B" }}>
+                  <strong>{remarksLead.leadNumber}</strong> • {remarksLead.name} ({remarksLead.phone}) • Stage:{" "}
+                  <span style={{ fontWeight: 700, color: "#7A131A" }}>{remarksLead.status}</span>
+                </p>
+              </div>
+              <button
+                style={styles.modalClose}
+                onClick={() => {
+                  setShowRemarksModal(false);
+                  setRemarksLead(null);
+                }}
+              >
+                ✕
+              </button>
+            </div>
+
+            {canEditLead && (
+              <form onSubmit={handleSaveRemark} style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 18 }}>
+                <label className="form-label" style={{ fontWeight: 700, color: "#0F172A" }}>
+                  Add / Update Latest Remark
+                </label>
+                <textarea
+                  rows={4}
+                  className="form-input"
+                  value={remarkInput}
+                  onChange={(e) => setRemarkInput(e.target.value)}
+                  placeholder="Write detailed call summary, client requirement, budget feedback, or next action..."
+                  style={{
+                    width: "100%",
+                    padding: "12px 14px",
+                    fontSize: 13.5,
+                    lineHeight: 1.5,
+                    borderRadius: 10,
+                    border: "1px solid #CBD5E1",
+                    resize: "vertical",
+                  }}
+                />
+                <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => {
+                      setShowRemarksModal(false);
+                      setRemarksLead(null);
+                    }}
+                  >
+                    Close
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn btn-primary"
+                    disabled={remarkSaving}
+                  >
+                    {remarkSaving ? "Saving Remark..." : "Save Remark"}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            <div style={{ borderTop: "1px solid #E2E8F0", paddingTop: 14 }}>
+              <h4 style={{ margin: "0 0 10px", fontSize: 13.5, fontWeight: 700, color: "#0F172A" }}>
+                Previous Remarks History ({Array.isArray(remarksLead.remarksHistory) ? remarksLead.remarksHistory.length : 0})
+              </h4>
+              {!Array.isArray(remarksLead.remarksHistory) || remarksLead.remarksHistory.length === 0 ? (
+                <div
+                  style={{
+                    padding: 18,
+                    textAlign: "center",
+                    fontSize: 12.5,
+                    color: "#64748B",
+                    background: "#F8FAFC",
+                    borderRadius: 8,
+                    border: "1px dashed #CBD5E1",
+                  }}
+                >
+                  No previous remark history recorded for this lead yet.
+                </div>
+              ) : (
+                <div style={{ display: "flex", flexDirection: "column", gap: 8, maxHeight: 260, overflowY: "auto" }}>
+                  {[...remarksLead.remarksHistory].reverse().map((entry, idx) => (
+                    <div
+                      key={entry._id || idx}
+                      style={{
+                        padding: "10px 12px",
+                        borderRadius: 8,
+                        background: "#F8FAFC",
+                        border: "1px solid #E2E8F0",
+                      }}
+                    >
+                      <div style={{ fontSize: 13, color: "#0F172A", fontWeight: 500, lineHeight: 1.45, whiteSpace: "pre-wrap" }}>
+                        {entry.text}
+                      </div>
+                      <div style={{ fontSize: 11, color: "#64748B", marginTop: 4, display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 6 }}>
+                        <span>
+                          By <strong>{entry.addedByName || "Admin"}</strong>
+                          {entry.addedByEmployeeId ? ` (${entry.addedByEmployeeId})` : ""}
+                        </span>
+                        <span>
+                          {entry.createdAt ? new Date(entry.createdAt).toLocaleString("en-IN") : ""}
+                        </span>
                       </div>
                     </div>
                   ))}

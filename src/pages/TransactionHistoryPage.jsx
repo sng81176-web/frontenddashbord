@@ -6,12 +6,12 @@ import {
   createTransaction,
   deleteTransaction,
   exportTransactions,
+  getClientPaymentDetails,
+  getClientWiseSummary,
   getEmployeeAdvanceSummary,
   getEmployeePaymentDetails,
   getEmployeesForAdvance,
   getEmployeeWiseSummary,
-  getClientWiseSummary,
-  getClientPaymentDetails,
   getTransactionById,
   getTransactions,
   getTransactionSummary,
@@ -52,6 +52,10 @@ export default function TransactionHistoryPage({
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [pages, setPages] = useState(1);
+  const [txLimit, setTxLimit] = useState(15);
+  const [empSummaryPage, setEmpSummaryPage] = useState(1);
+  const [clientSummaryPage, setClientSummaryPage] = useState(1);
+  const summaryPageSize = 10;
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -280,28 +284,42 @@ export default function TransactionHistoryPage({
           row.totalAdvances += amt;
         }
         if (
-          ["Completed", "PAID", "Partially Paid", "completed", "paid"].includes(tx.status) &&
-          ["Payment Received", "Quotation Payment", "Invoice Payment", "Advance Payment"].includes(
-            tx.transactionType
-          )
+          ["Completed", "PAID", "Partially Paid", "completed", "paid"].includes(
+            tx.status,
+          ) &&
+          [
+            "Payment Received",
+            "Quotation Payment",
+            "Invoice Payment",
+            "Advance Payment",
+          ].includes(tx.transactionType)
         ) {
           row.totalReceived += amt;
         }
-        if (["Pending", "PENDING", "Partially Paid", "PARTIALLY_PAID"].includes(tx.status)) {
+        if (
+          ["Pending", "PENDING", "Partially Paid", "PARTIALLY_PAID"].includes(
+            tx.status,
+          )
+        ) {
           row.pendingAmount +=
-            Number(tx.remainingBalance || 0) > 0 ? Number(tx.remainingBalance) : amt;
+            Number(tx.remainingBalance || 0) > 0
+              ? Number(tx.remainingBalance)
+              : amt;
         }
       }
       if (
         tx.status === "Refunded" ||
-        (tx.transactionType === "Refund" && ["Completed", "Refunded"].includes(tx.status))
+        (tx.transactionType === "Refund" &&
+          ["Completed", "Refunded"].includes(tx.status))
       ) {
         row.refundAmount += amt;
       }
     }
 
     return Array.from(groups.values()).sort(
-      (a, b) => b.totalAmount - a.totalAmount || b.totalTransactions - a.totalTransactions
+      (a, b) =>
+        b.totalAmount - a.totalAmount ||
+        b.totalTransactions - a.totalTransactions,
     );
   }, [selectedTxList, clientSummary]);
 
@@ -323,7 +341,7 @@ export default function TransactionHistoryPage({
         totalAdvances: 0,
         pendingAmount: 0,
         refundAmount: 0,
-      }
+      },
     );
   }, [displayedClientSummary]);
 
@@ -334,7 +352,8 @@ export default function TransactionHistoryPage({
         dateRange: dateRange || undefined,
         startDate: startDate || undefined,
         endDate: endDate || undefined,
-        transactionType: transactionType !== "ALL" ? transactionType : undefined,
+        transactionType:
+          transactionType !== "ALL" ? transactionType : undefined,
         paymentMethod: paymentMethod !== "ALL" ? paymentMethod : undefined,
         status: statusFilter !== "ALL" ? statusFilter : undefined,
         search: search || undefined,
@@ -599,7 +618,7 @@ export default function TransactionHistoryPage({
     try {
       const res = await getTransactions({
         page,
-        limit: 15,
+        limit: txLimit,
         dateRange,
         startDate,
         endDate,
@@ -631,7 +650,10 @@ export default function TransactionHistoryPage({
   };
 
   useEffect(() => {
-    if (directionTab !== "EMPLOYEE_SUMMARY" && directionTab !== "CLIENT_SUMMARY") {
+    if (
+      directionTab !== "EMPLOYEE_SUMMARY" &&
+      directionTab !== "CLIENT_SUMMARY"
+    ) {
       fetchTransactions();
     }
     fetchEmployeeSummary();
@@ -639,6 +661,7 @@ export default function TransactionHistoryPage({
     fetchSummaryData();
   }, [
     page,
+    txLimit,
     dateRange,
     startDate,
     endDate,
@@ -1759,9 +1782,21 @@ export default function TransactionHistoryPage({
             },
             { id: "PAID", label: "Paid", count: directionCounts.paid },
             { id: "UNPAID", label: "Unpaid", count: directionCounts.unpaid },
-            { id: "RECEIVED", label: "Received", count: directionCounts.received },
-            { id: "EMPLOYEE_SUMMARY", label: "Employee-wise Summary", count: displayedEmployeeSummary.length },
-            { id: "CLIENT_SUMMARY", label: "Client-wise Summary", count: displayedClientSummary.length },
+            {
+              id: "RECEIVED",
+              label: "Received",
+              count: directionCounts.received,
+            },
+            {
+              id: "EMPLOYEE_SUMMARY",
+              label: "Employee-wise Summary",
+              count: displayedEmployeeSummary.length,
+            },
+            {
+              id: "CLIENT_SUMMARY",
+              label: "Client-wise Summary",
+              count: displayedClientSummary.length,
+            },
           ].map((tab) => {
             const active = directionTab === tab.id;
             return (
@@ -1807,501 +1842,613 @@ export default function TransactionHistoryPage({
         </div>
 
         {/* Transactions Table */}
-        {directionTab !== "EMPLOYEE_SUMMARY" && directionTab !== "CLIENT_SUMMARY" && (
-          <div
-            style={{
-              background: "#ffffff",
-              borderRadius: 8,
-              border: "1px solid #cbd5e1",
-              overflow: "hidden",
-            }}
-          >
-            {loading ? (
-              <div
-                style={{ padding: 40, textAlign: "center", color: "#64748b" }}
-              >
-                Loading transactions...
-              </div>
-            ) : transactions.length === 0 ? (
-              <div
-                style={{ padding: 40, textAlign: "center", color: "#64748b" }}
-              >
-                No transactions found matching criteria.
-              </div>
-            ) : (
-              <table
-                style={{
-                  width: "100%",
-                  borderCollapse: "collapse",
-                  textAlign: "left",
-                  fontSize: 12,
-                }}
-              >
-                <thead>
-                  <tr
-                    style={{
-                      background: "#f1f5f9",
-                      borderBottom: "1px solid #cbd5e1",
-                      color: "#475569",
-                      textTransform: "uppercase",
-                      fontSize: 11,
-                    }}
-                  >
-                    <th
+        {directionTab !== "EMPLOYEE_SUMMARY" &&
+          directionTab !== "CLIENT_SUMMARY" && (
+            <div
+              style={{
+                background: "#ffffff",
+                borderRadius: 8,
+                border: "1px solid #cbd5e1",
+                overflow: "hidden",
+              }}
+            >
+              {loading ? (
+                <div
+                  style={{ padding: 40, textAlign: "center", color: "#64748b" }}
+                >
+                  Loading transactions...
+                </div>
+              ) : transactions.length === 0 ? (
+                <div
+                  style={{ padding: 40, textAlign: "center", color: "#64748b" }}
+                >
+                  No transactions found matching criteria.
+                </div>
+              ) : (
+                <div style={{ overflowX: "auto", width: "100%" }}>
+                <table
+                  style={{
+                    width: "100%",
+                    borderCollapse: "collapse",
+                    textAlign: "left",
+                    fontSize: 12,
+                  }}
+                >
+                  <thead>
+                    <tr
                       style={{
-                        padding: "10px 10px",
-                        width: 34,
-                        textAlign: "center",
+                        background: "#f1f5f9",
+                        borderBottom: "1px solid #cbd5e1",
+                        color: "#475569",
+                        textTransform: "uppercase",
+                        fontSize: 11,
                       }}
                     >
-                      <input
-                        type="checkbox"
-                        checked={allVisibleSelected}
-                        onChange={toggleSelectAllVisible}
-                        title="Select all visible transactions"
-                        style={{ cursor: "pointer" }}
-                      />
-                    </th>
-                    <th style={{ padding: "10px 14px" }}>TXN ID</th>
-                    <th style={{ padding: "10px 14px" }}>Date</th>
-                    <th style={{ padding: "10px 14px" }}>Employee / Admin</th>
-                    <th style={{ padding: "10px 14px" }}>Customer</th>
-                    <th style={{ padding: "10px 14px" }}>Type</th>
-                    <th style={{ padding: "10px 14px" }}>Method</th>
-                    <th style={{ padding: "10px 14px" }}>Amount</th>
-                    <th style={{ padding: "10px 14px" }}>Status</th>
-                    <th style={{ padding: "10px 14px" }}>Total Amount</th>
-                    <th
-                      style={{
-                        padding: "10px 14px",
-                        textAlign: "right",
-                        minWidth: 210,
-                      }}
-                    >
-                      Actions
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {transactions.map((tx) => {
-                    const custName =
-                      tx.customerName ||
-                      (typeof tx.customerId === "object"
-                        ? tx.customerId?.name
-                        : "") ||
-                      "";
-                    const empAdmin =
-                      tx.employeeName ||
-                      (typeof tx.employeeId === "object"
-                        ? tx.employeeId?.name
-                        : "") ||
-                      tx.adminName ||
-                      "";
-                    const qRef =
-                      tx.quotationRef ||
-                      (typeof tx.quotationId === "object"
-                        ? tx.quotationId?.quotationNumber
-                        : tx.quotationId) ||
-                      "";
-                    const invRef =
-                      tx.invoiceRef ||
-                      (typeof tx.invoiceId === "object"
-                        ? tx.invoiceId?.invoiceNumber
-                        : tx.invoiceId) ||
-                      "";
-
-                    const isSelected = Boolean(selectedTxMap[tx._id]);
-                    return (
-                      <tr
-                        key={tx._id}
+                      <th
                         style={{
-                          borderBottom: "1px solid #f1f5f9",
-                          background: isSelected ? "#fef2f2" : "transparent",
+                          padding: "10px 10px",
+                          width: 34,
+                          textAlign: "center",
                         }}
                       >
-                        <td
-                          style={{ padding: "10px 10px", textAlign: "center" }}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={isSelected}
-                            onChange={() => toggleTxSelection(tx)}
-                            title={`Select ${tx.transactionId}`}
-                            style={{ cursor: "pointer" }}
-                          />
-                        </td>
-                        <td
+                        <input
+                          type="checkbox"
+                          checked={allVisibleSelected}
+                          onChange={toggleSelectAllVisible}
+                          title="Select all visible transactions"
+                          style={{ cursor: "pointer" }}
+                        />
+                      </th>
+                      <th style={{ padding: "10px 14px" }}>TXN ID</th>
+                      <th style={{ padding: "10px 14px" }}>Date</th>
+                      <th style={{ padding: "10px 14px" }}>Employee / Admin</th>
+                      <th style={{ padding: "10px 14px" }}>Customer</th>
+                      <th style={{ padding: "10px 14px" }}>Type</th>
+                      <th style={{ padding: "10px 14px" }}>Method</th>
+                      <th style={{ padding: "10px 14px" }}>Amount</th>
+                      <th style={{ padding: "10px 14px" }}>Status</th>
+                      <th style={{ padding: "10px 14px" }}>Total Amount</th>
+                      <th
+                        style={{
+                          padding: "10px 14px",
+                          textAlign: "right",
+                          minWidth: 210,
+                        }}
+                      >
+                        Actions
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {transactions.map((tx) => {
+                      const custName =
+                        tx.customerName ||
+                        (typeof tx.customerId === "object"
+                          ? tx.customerId?.name
+                          : "") ||
+                        "";
+                      const empAdmin =
+                        tx.employeeName ||
+                        (typeof tx.employeeId === "object"
+                          ? tx.employeeId?.name
+                          : "") ||
+                        tx.adminName ||
+                        "";
+                      const qRef =
+                        tx.quotationRef ||
+                        (typeof tx.quotationId === "object"
+                          ? tx.quotationId?.quotationNumber
+                          : tx.quotationId) ||
+                        "";
+                      const invRef =
+                        tx.invoiceRef ||
+                        (typeof tx.invoiceId === "object"
+                          ? tx.invoiceId?.invoiceNumber
+                          : tx.invoiceId) ||
+                        "";
+
+                      const isSelected = Boolean(selectedTxMap[tx._id]);
+                      return (
+                        <tr
+                          key={tx._id}
                           style={{
-                            padding: "10px 14px",
-                            fontWeight: 700,
-                            color: "#0f172a",
+                            borderBottom: "1px solid #f1f5f9",
+                            background: isSelected ? "#fef2f2" : "transparent",
                           }}
                         >
-                          {tx.transactionId}
-                        </td>
-                        <td style={{ padding: "10px 14px", color: "#475569" }}>
-                          {formatDate(tx.transactionDate || tx.createdAt)}
-                        </td>
-                        <td style={{ padding: "10px 14px", color: "#334155" }}>
-                          {tx.employeeId &&
-                          (typeof tx.employeeId === "object"
-                            ? tx.employeeId._id
-                            : tx.employeeId) ? (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const empId =
-                                  typeof tx.employeeId === "object"
-                                    ? tx.employeeId._id
-                                    : tx.employeeId;
-                                setSelectedEmployeeFilter(empId);
-                                setPage(1);
-                              }}
-                              style={{
-                                background: "none",
-                                border: "none",
-                                padding: 0,
-                                color: "#7A131A",
-                                fontWeight: 700,
-                                cursor: "pointer",
-                                textDecoration: "underline",
-                                fontSize: 12,
-                                textAlign: "left",
-                              }}
-                              title="Click to view total payments and total amount for this employee"
-                            >
-                              {empAdmin || "Employee"}
-                            </button>
-                          ) : (
-                            empAdmin || "—"
-                          )}
-                        </td>
-                        <td style={{ padding: "10px 14px", color: "#334155" }}>
-                          <div style={{ fontWeight: 600, color: "#0f172a" }}>
-                            {custName || "—"}
-                          </div>
-                          {(qRef || invRef) && (
-                            <div
-                              style={{
-                                fontSize: 10,
-                                color: "#64748b",
-                                marginTop: 3,
-                                display: "flex",
-                                gap: 6,
-                                flexWrap: "wrap",
-                              }}
-                            >
-                              {qRef && (
-                                <span
-                                  style={{
-                                    background: "#f1f5f9",
-                                    border: "1px solid #e2e8f0",
-                                    padding: "1px 5px",
-                                    borderRadius: 4,
-                                  }}
-                                >
-                                  Q: {qRef}
-                                </span>
-                              )}
-                              {invRef && (
-                                <span
-                                  style={{
-                                    background: "#f1f5f9",
-                                    border: "1px solid #e2e8f0",
-                                    padding: "1px 5px",
-                                    borderRadius: 4,
-                                  }}
-                                >
-                                  Inv: {invRef}
-                                </span>
-                              )}
+                          <td
+                            style={{
+                              padding: "10px 10px",
+                              textAlign: "center",
+                            }}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={() => toggleTxSelection(tx)}
+                              title={`Select ${tx.transactionId}`}
+                              style={{ cursor: "pointer" }}
+                            />
+                          </td>
+                          <td
+                            style={{
+                              padding: "10px 14px",
+                              fontWeight: 700,
+                              color: "#0f172a",
+                            }}
+                          >
+                            {tx.transactionId}
+                          </td>
+                          <td
+                            style={{ padding: "10px 14px", color: "#475569" }}
+                          >
+                            {formatDate(tx.transactionDate || tx.createdAt)}
+                          </td>
+                          <td
+                            style={{ padding: "10px 14px", color: "#334155" }}
+                          >
+                            {tx.employeeId &&
+                            (typeof tx.employeeId === "object"
+                              ? tx.employeeId._id
+                              : tx.employeeId) ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const empId =
+                                    typeof tx.employeeId === "object"
+                                      ? tx.employeeId._id
+                                      : tx.employeeId;
+                                  setSelectedEmployeeFilter(empId);
+                                  setPage(1);
+                                }}
+                                style={{
+                                  background: "none",
+                                  border: "none",
+                                  padding: 0,
+                                  color: "#7A131A",
+                                  fontWeight: 700,
+                                  cursor: "pointer",
+                                  textDecoration: "underline",
+                                  fontSize: 12,
+                                  textAlign: "left",
+                                }}
+                                title="Click to view total payments and total amount for this employee"
+                              >
+                                {empAdmin || "Employee"}
+                              </button>
+                            ) : (
+                              empAdmin || "—"
+                            )}
+                          </td>
+                          <td
+                            style={{ padding: "10px 14px", color: "#334155" }}
+                          >
+                            <div style={{ fontWeight: 600, color: "#0f172a" }}>
+                              {custName || "—"}
                             </div>
-                          )}
-                        </td>
-                        <td style={{ padding: "10px 14px", color: "#334155" }}>
-                          <div>{tx.transactionType}</div>
-                          {tx.transactionType === "Advance Payment" && (
-                            <div
-                              style={{
-                                marginTop: 3,
-                                display: "flex",
-                                gap: 4,
-                                flexWrap: "wrap",
-                              }}
-                            >
-                              <span
+                            {(qRef || invRef) && (
+                              <div
                                 style={{
                                   fontSize: 10,
-                                  fontWeight: 700,
-                                  padding: "1px 6px",
-                                  borderRadius: 4,
-                                  background:
-                                    tx.advanceRecoveryType === "NON_RECOVERABLE"
-                                      ? "#fef3c7"
-                                      : "#e0f2fe",
-                                  color:
-                                    tx.advanceRecoveryType === "NON_RECOVERABLE"
-                                      ? "#92400e"
-                                      : "#0369a1",
+                                  color: "#64748b",
+                                  marginTop: 3,
+                                  display: "flex",
+                                  gap: 6,
+                                  flexWrap: "wrap",
                                 }}
                               >
-                                {tx.advanceRecoveryType === "NON_RECOVERABLE"
-                                  ? "Non-Recoverable"
-                                  : "Recoverable"}
-                              </span>
-                              {tx.advanceRecoveryType !== "NON_RECOVERABLE" && (
+                                {qRef && (
+                                  <span
+                                    style={{
+                                      background: "#f1f5f9",
+                                      border: "1px solid #e2e8f0",
+                                      padding: "1px 5px",
+                                      borderRadius: 4,
+                                    }}
+                                  >
+                                    Q: {qRef}
+                                  </span>
+                                )}
+                                {invRef && (
+                                  <span
+                                    style={{
+                                      background: "#f1f5f9",
+                                      border: "1px solid #e2e8f0",
+                                      padding: "1px 5px",
+                                      borderRadius: 4,
+                                    }}
+                                  >
+                                    Inv: {invRef}
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                          </td>
+                          <td
+                            style={{ padding: "10px 14px", color: "#334155" }}
+                          >
+                            <div>{tx.transactionType}</div>
+                            {tx.transactionType === "Advance Payment" && (
+                              <div
+                                style={{
+                                  marginTop: 3,
+                                  display: "flex",
+                                  gap: 4,
+                                  flexWrap: "wrap",
+                                }}
+                              >
                                 <span
                                   style={{
                                     fontSize: 10,
-                                    fontWeight: 600,
+                                    fontWeight: 700,
                                     padding: "1px 6px",
                                     borderRadius: 4,
                                     background:
-                                      tx.recoveryStatus === "RECOVERED"
-                                        ? "#dcfce7"
-                                        : "#f1f5f9",
+                                      tx.advanceRecoveryType ===
+                                      "NON_RECOVERABLE"
+                                        ? "#fef3c7"
+                                        : "#e0f2fe",
                                     color:
-                                      tx.recoveryStatus === "RECOVERED"
-                                        ? "#15803d"
-                                        : "#475569",
+                                      tx.advanceRecoveryType ===
+                                      "NON_RECOVERABLE"
+                                        ? "#92400e"
+                                        : "#0369a1",
                                   }}
                                 >
-                                  {tx.recoveryStatus === "RECOVERED"
-                                    ? "Recovered"
-                                    : `Due: ${formatINR(tx.remainingBalance ?? tx.amount)}`}
+                                  {tx.advanceRecoveryType === "NON_RECOVERABLE"
+                                    ? "Non-Recoverable"
+                                    : "Recoverable"}
                                 </span>
-                              )}
-                            </div>
-                          )}
-                        </td>
-                        <td style={{ padding: "10px 14px", color: "#334155" }}>
-                          {tx.paymentMethod}
-                        </td>
-                        <td
-                          style={{
-                            padding: "10px 14px",
-                            fontWeight: 700,
-                            color: "#0f172a",
-                          }}
-                        >
-                          {formatINR(tx.amount)}
-                        </td>
-                        <td style={{ padding: "10px 14px" }}>
-                          <span
-                            style={{
-                              display: "inline-block",
-                              padding: "2px 8px",
-                              borderRadius: 12,
-                              fontSize: 10,
-                              fontWeight: 700,
-                              border: "1px solid transparent",
-                            }}
-                            className={getStatusBadgeClass(tx.status)}
-                          >
-                            {tx.status}
-                          </span>
-                        </td>
-                        <td style={{ padding: "10px 14px" }}>
-                          {(() => {
-                            const empId =
-                              tx.employeeId && typeof tx.employeeId === "object"
-                                ? tx.employeeId._id
-                                : tx.employeeId;
-                            if (!empId) {
-                              return (
-                                <span style={{ color: "#94a3b8" }}>—</span>
-                              );
-                            }
-                            const empTotal = employeeTotals[String(empId)] || {
-                              totalAmount: tx.amount || 0,
-                              count: 1,
-                            };
-                            return (
-                              <div>
-                                <div
-                                  style={{
-                                    fontWeight: 800,
-                                    color: "#7A131A",
-                                    fontSize: 12.5,
-                                  }}
-                                >
-                                  {formatINR(empTotal.totalAmount)}
-                                </div>
-                                <div
-                                  style={{
-                                    fontSize: 10.5,
-                                    color: "#64748b",
-                                    fontWeight: 600,
-                                  }}
-                                >
-                                  {empTotal.count} payment
-                                  {empTotal.count === 1 ? "" : "s"}
-                                </div>
+                                {tx.advanceRecoveryType !==
+                                  "NON_RECOVERABLE" && (
+                                  <span
+                                    style={{
+                                      fontSize: 10,
+                                      fontWeight: 600,
+                                      padding: "1px 6px",
+                                      borderRadius: 4,
+                                      background:
+                                        tx.recoveryStatus === "RECOVERED"
+                                          ? "#dcfce7"
+                                          : "#f1f5f9",
+                                      color:
+                                        tx.recoveryStatus === "RECOVERED"
+                                          ? "#15803d"
+                                          : "#475569",
+                                    }}
+                                  >
+                                    {tx.recoveryStatus === "RECOVERED"
+                                      ? "Recovered"
+                                      : `Due: ${formatINR(tx.remainingBalance ?? tx.amount)}`}
+                                  </span>
+                                )}
                               </div>
-                            );
-                          })()}
-                        </td>
-                        <td
-                          style={{
-                            padding: "10px 14px",
-                            textAlign: "right",
-                            whiteSpace: "nowrap",
-                          }}
-                        >
-                          <div
+                            )}
+                          </td>
+                          <td
+                            style={{ padding: "10px 14px", color: "#334155" }}
+                          >
+                            {tx.paymentMethod}
+                          </td>
+                          <td
                             style={{
-                              display: "inline-flex",
-                              gap: 6,
-                              justifyContent: "flex-end",
-                              alignItems: "center",
+                              padding: "10px 14px",
+                              fontWeight: 700,
+                              color: "#0f172a",
                             }}
                           >
-                            <button
-                              onClick={() => handleViewDetails(tx._id)}
-                              title="View Details"
+                            {formatINR(tx.amount)}
+                          </td>
+                          <td style={{ padding: "10px 14px" }}>
+                            <span
                               style={{
-                                padding: "4px 8px",
-                                background: "#eff6ff",
-                                border: "1px solid #bfdbfe",
-                                color: "#1d4ed8",
-                                borderRadius: 4,
-                                fontSize: 11,
-                                fontWeight: 600,
-                                cursor: "pointer",
+                                display: "inline-block",
+                                padding: "2px 8px",
+                                borderRadius: 12,
+                                fontSize: 10,
+                                fontWeight: 700,
+                                border: "1px solid transparent",
+                              }}
+                              className={getStatusBadgeClass(tx.status)}
+                            >
+                              {tx.status}
+                            </span>
+                          </td>
+                          <td style={{ padding: "10px 14px" }}>
+                            {(() => {
+                              const empId =
+                                tx.employeeId &&
+                                typeof tx.employeeId === "object"
+                                  ? tx.employeeId._id
+                                  : tx.employeeId;
+                              if (!empId) {
+                                return (
+                                  <span style={{ color: "#94a3b8" }}>—</span>
+                                );
+                              }
+                              const empTotal = employeeTotals[
+                                String(empId)
+                              ] || {
+                                totalAmount: tx.amount || 0,
+                                count: 1,
+                              };
+                              return (
+                                <div>
+                                  <div
+                                    style={{
+                                      fontWeight: 800,
+                                      color: "#7A131A",
+                                      fontSize: 12.5,
+                                    }}
+                                  >
+                                    {formatINR(empTotal.totalAmount)}
+                                  </div>
+                                  <div
+                                    style={{
+                                      fontSize: 10.5,
+                                      color: "#64748b",
+                                      fontWeight: 600,
+                                    }}
+                                  >
+                                    {empTotal.count} payment
+                                    {empTotal.count === 1 ? "" : "s"}
+                                  </div>
+                                </div>
+                              );
+                            })()}
+                          </td>
+                          <td
+                            style={{
+                              padding: "10px 14px",
+                              textAlign: "right",
+                              whiteSpace: "nowrap",
+                            }}
+                          >
+                            <div
+                              style={{
+                                display: "inline-flex",
+                                gap: 6,
+                                justifyContent: "flex-end",
+                                alignItems: "center",
                               }}
                             >
-                              View
-                            </button>
-                            {tx.transactionType === "Advance Payment" &&
-                              tx.recoveryStatus !== "RECOVERED" && (
-                                <button
-                                  onClick={() => handleOpenRecoverySettings(tx)}
-                                  title="Advance Recovery Settings"
-                                  style={{
-                                    padding: "4px 8px",
-                                    background: "#f0fdfa",
-                                    border: "1px solid #99f6e4",
-                                    color: "#0f766e",
-                                    borderRadius: 4,
-                                    fontSize: 11,
-                                    fontWeight: 600,
-                                    cursor: "pointer",
-                                  }}
-                                >
-                                  Recovery
-                                </button>
-                              )}
-                            <button
-                              onClick={() => handleOpenEdit(tx)}
-                              title="Edit Transaction"
-                              style={{
-                                padding: "4px 8px",
-                                background: "#f8fafc",
-                                border: "1px solid #cbd5e1",
-                                color: "#334155",
-                                borderRadius: 4,
-                                fontSize: 11,
-                                fontWeight: 600,
-                                cursor: "pointer",
-                              }}
-                            >
-                              Edit
-                            </button>
-                            {tx.status === "Completed" && (
                               <button
-                                onClick={() => {
-                                  setRefundTx(tx);
-                                  setShowRefundModal(true);
-                                }}
-                                title="Refund Transaction"
+                                onClick={() => handleViewDetails(tx._id)}
+                                title="View Details"
                                 style={{
                                   padding: "4px 8px",
-                                  background: "#fef2f2",
-                                  border: "1px solid #fca5a5",
-                                  color: "#b91c1c",
+                                  background: "#eff6ff",
+                                  border: "1px solid #bfdbfe",
+                                  color: "#1d4ed8",
                                   borderRadius: 4,
                                   fontSize: 11,
                                   fontWeight: 600,
                                   cursor: "pointer",
                                 }}
                               >
-                                Refund
+                                View
                               </button>
-                            )}
-                            <button
-                              onClick={() => handleOpenDelete(tx)}
-                              title="Delete Transaction"
-                              style={{
-                                padding: "4px 8px",
-                                background: "#fff1f2",
-                                border: "1px solid #fecdd3",
-                                color: "#dc2626",
-                                borderRadius: 4,
-                                fontSize: 11,
-                                fontWeight: 600,
-                                cursor: "pointer",
-                              }}
-                            >
-                              Delete
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            )}
+                              {tx.transactionType === "Advance Payment" &&
+                                tx.recoveryStatus !== "RECOVERED" && (
+                                  <button
+                                    onClick={() =>
+                                      handleOpenRecoverySettings(tx)
+                                    }
+                                    title="Advance Recovery Settings"
+                                    style={{
+                                      padding: "4px 8px",
+                                      background: "#f0fdfa",
+                                      border: "1px solid #99f6e4",
+                                      color: "#0f766e",
+                                      borderRadius: 4,
+                                      fontSize: 11,
+                                      fontWeight: 600,
+                                      cursor: "pointer",
+                                    }}
+                                  >
+                                    Recovery
+                                  </button>
+                                )}
+                              <button
+                                onClick={() => handleOpenEdit(tx)}
+                                title="Edit Transaction"
+                                style={{
+                                  padding: "4px 8px",
+                                  background: "#f8fafc",
+                                  border: "1px solid #cbd5e1",
+                                  color: "#334155",
+                                  borderRadius: 4,
+                                  fontSize: 11,
+                                  fontWeight: 600,
+                                  cursor: "pointer",
+                                }}
+                              >
+                                Edit
+                              </button>
+                              {tx.status === "Completed" && (
+                                <button
+                                  onClick={() => {
+                                    setRefundTx(tx);
+                                    setShowRefundModal(true);
+                                  }}
+                                  title="Refund Transaction"
+                                  style={{
+                                    padding: "4px 8px",
+                                    background: "#fef2f2",
+                                    border: "1px solid #fca5a5",
+                                    color: "#b91c1c",
+                                    borderRadius: 4,
+                                    fontSize: 11,
+                                    fontWeight: 600,
+                                    cursor: "pointer",
+                                  }}
+                                >
+                                  Refund
+                                </button>
+                              )}
+                              <button
+                                onClick={() => handleOpenDelete(tx)}
+                                title="Delete Transaction"
+                                style={{
+                                  padding: "4px 8px",
+                                  background: "#fff1f2",
+                                  border: "1px solid #fecdd3",
+                                  color: "#dc2626",
+                                  borderRadius: 4,
+                                  fontSize: 11,
+                                  fontWeight: 600,
+                                  cursor: "pointer",
+                                }}
+                              >
+                                Delete
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+                </div>
+              )}
 
-            {/* Pagination */}
-            {pages > 1 && (
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  padding: "10px 14px",
-                  background: "#f8fafc",
-                  borderTop: "1px solid #cbd5e1",
-                }}
-              >
-                <div style={{ fontSize: 12, color: "#64748b" }}>
-                  Showing page {page} of {pages} ({total} items)
-                </div>
-                <div style={{ display: "flex", gap: 6 }}>
-                  <button
-                    disabled={page === 1}
-                    onClick={() => setPage(page - 1)}
+              {/* Pagination */}
+              {total > 0 && (
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    flexWrap: "wrap",
+                    gap: 10,
+                    padding: "10px 14px",
+                    background: "#f8fafc",
+                    borderTop: "1px solid #cbd5e1",
+                  }}
+                >
+                  <div
                     style={{
-                      padding: "4px 10px",
-                      fontSize: 12,
-                      borderRadius: 4,
-                      border: "1px solid #cbd5e1",
-                      background: "#ffffff",
-                      cursor: "pointer",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 10,
+                      flexWrap: "wrap",
                     }}
                   >
-                    Previous
-                  </button>
-                  <button
-                    disabled={page === pages}
-                    onClick={() => setPage(page + 1)}
+                    <span
+                      style={{
+                        fontSize: 12,
+                        color: "#64748b",
+                        fontWeight: 600,
+                      }}
+                    >
+                      Showing {(page - 1) * txLimit + 1}–
+                      {Math.min(page * txLimit, total)} of {total} transactions
+                    </span>
+                    <select
+                      value={txLimit}
+                      onChange={(e) => {
+                        setTxLimit(Number(e.target.value));
+                        setPage(1);
+                      }}
+                      style={{
+                        padding: "3px 8px",
+                        fontSize: 12,
+                        borderRadius: 4,
+                        border: "1px solid #cbd5e1",
+                        background: "#ffffff",
+                      }}
+                    >
+                      {[10, 15, 25, 50].map((sz) => (
+                        <option key={sz} value={sz}>
+                          {sz} / page
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div
                     style={{
-                      padding: "4px 10px",
-                      fontSize: 12,
-                      borderRadius: 4,
-                      border: "1px solid #cbd5e1",
-                      background: "#ffffff",
-                      cursor: "pointer",
+                      display: "flex",
+                      gap: 6,
+                      alignItems: "center",
+                      flexWrap: "wrap",
                     }}
                   >
-                    Next
-                  </button>
+                    <button
+                      disabled={page === 1}
+                      onClick={() => setPage(page - 1)}
+                      style={{
+                        padding: "4px 10px",
+                        fontSize: 12,
+                        borderRadius: 4,
+                        border: "1px solid #cbd5e1",
+                        background: page === 1 ? "#f1f5f9" : "#ffffff",
+                        color: page === 1 ? "#94a3b8" : "#0f172a",
+                        cursor: page === 1 ? "not-allowed" : "pointer",
+                        fontWeight: 600,
+                      }}
+                    >
+                      Previous
+                    </button>
+                    {Array.from({ length: pages }, (_, i) => i + 1)
+                      .filter(
+                        (p) =>
+                          p === 1 || p === pages || Math.abs(p - page) <= 2,
+                      )
+                      .map((p, idx, arr) => (
+                        <span
+                          key={p}
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 6,
+                          }}
+                        >
+                          {idx > 0 && arr[idx - 1] !== p - 1 && (
+                            <span style={{ fontSize: 12, color: "#94a3b8" }}>
+                              …
+                            </span>
+                          )}
+                          <button
+                            onClick={() => setPage(p)}
+                            style={{
+                              padding: "4px 9px",
+                              fontSize: 12,
+                              borderRadius: 4,
+                              border:
+                                p === page
+                                  ? "1px solid #7A131A"
+                                  : "1px solid #cbd5e1",
+                              background: p === page ? "#7A131A" : "#ffffff",
+                              color: p === page ? "#ffffff" : "#0f172a",
+                              fontWeight: 700,
+                              cursor: "pointer",
+                            }}
+                          >
+                            {p}
+                          </button>
+                        </span>
+                      ))}
+                    <button
+                      disabled={page >= pages}
+                      onClick={() => setPage(page + 1)}
+                      style={{
+                        padding: "4px 10px",
+                        fontSize: 12,
+                        borderRadius: 4,
+                        border: "1px solid #cbd5e1",
+                        background: page >= pages ? "#f1f5f9" : "#ffffff",
+                        color: page >= pages ? "#94a3b8" : "#0f172a",
+                        cursor: page >= pages ? "not-allowed" : "pointer",
+                        fontWeight: 600,
+                      }}
+                    >
+                      Next
+                    </button>
+                  </div>
                 </div>
-              </div>
-            )}
-          </div>
-        )}
+              )}
+            </div>
+          )}
 
         {/* Employee-wise Payment Summary Section */}
         {(directionTab === "EMPLOYEE_SUMMARY" || directionTab === "ALL") && (
@@ -2414,139 +2561,260 @@ export default function TransactionHistoryPage({
                 }}
               >
                 <thead>
-                  <tr style={{ background: "#f8fafc", borderBottom: "1px solid #e2e8f0", textAlign: "left" }}>
-                    <th style={{ padding: "10px 14px", fontWeight: 700, color: "#475569" }}>EMPLOYEE</th>
-                    <th style={{ padding: "10px 14px", fontWeight: 700, color: "#475569", textAlign: "right" }}>TXNS</th>
-                    <th style={{ padding: "10px 14px", fontWeight: 700, color: "#475569", textAlign: "right" }}>TOTAL PAYMENT</th>
-                    <th style={{ padding: "10px 14px", fontWeight: 700, color: "#475569", textAlign: "right" }}>SALARY PAID</th>
-                    <th style={{ padding: "10px 14px", fontWeight: 700, color: "#475569", textAlign: "right" }}>ADVANCES</th>
-                    <th style={{ padding: "10px 14px", fontWeight: 700, color: "#475569", textAlign: "right" }}>RECEIVED</th>
-                    <th style={{ padding: "10px 14px", fontWeight: 700, color: "#475569", textAlign: "right" }}>RECOVERABLE</th>
-                    <th style={{ padding: "10px 14px", fontWeight: 700, color: "#475569", textAlign: "right" }}>NON-RECOV.</th>
-                    <th style={{ padding: "10px 14px", fontWeight: 700, color: "#475569", textAlign: "right" }}>REFUNDS</th>
-                    <th style={{ padding: "10px 14px", fontWeight: 700, color: "#475569", textAlign: "right" }}>OUTSTANDING</th>
+                  <tr
+                    style={{
+                      background: "#f8fafc",
+                      borderBottom: "1px solid #e2e8f0",
+                      textAlign: "left",
+                    }}
+                  >
+                    <th
+                      style={{
+                        padding: "10px 14px",
+                        fontWeight: 700,
+                        color: "#475569",
+                      }}
+                    >
+                      EMPLOYEE
+                    </th>
+                    <th
+                      style={{
+                        padding: "10px 14px",
+                        fontWeight: 700,
+                        color: "#475569",
+                        textAlign: "right",
+                      }}
+                    >
+                      TXNS
+                    </th>
+                    <th
+                      style={{
+                        padding: "10px 14px",
+                        fontWeight: 700,
+                        color: "#475569",
+                        textAlign: "right",
+                      }}
+                    >
+                      TOTAL PAYMENT
+                    </th>
+                    <th
+                      style={{
+                        padding: "10px 14px",
+                        fontWeight: 700,
+                        color: "#475569",
+                        textAlign: "right",
+                      }}
+                    >
+                      SALARY PAID
+                    </th>
+                    <th
+                      style={{
+                        padding: "10px 14px",
+                        fontWeight: 700,
+                        color: "#475569",
+                        textAlign: "right",
+                      }}
+                    >
+                      ADVANCES
+                    </th>
+                    <th
+                      style={{
+                        padding: "10px 14px",
+                        fontWeight: 700,
+                        color: "#475569",
+                        textAlign: "right",
+                      }}
+                    >
+                      RECEIVED
+                    </th>
+                    <th
+                      style={{
+                        padding: "10px 14px",
+                        fontWeight: 700,
+                        color: "#475569",
+                        textAlign: "right",
+                      }}
+                    >
+                      RECOVERABLE
+                    </th>
+                    <th
+                      style={{
+                        padding: "10px 14px",
+                        fontWeight: 700,
+                        color: "#475569",
+                        textAlign: "right",
+                      }}
+                    >
+                      NON-RECOV.
+                    </th>
+                    <th
+                      style={{
+                        padding: "10px 14px",
+                        fontWeight: 700,
+                        color: "#475569",
+                        textAlign: "right",
+                      }}
+                    >
+                      REFUNDS
+                    </th>
+                    <th
+                      style={{
+                        padding: "10px 14px",
+                        fontWeight: 700,
+                        color: "#475569",
+                        textAlign: "right",
+                      }}
+                    >
+                      OUTSTANDING
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   {empSummaryLoading && selectedTxList.length === 0 ? (
                     <tr>
-                      <td colSpan={10} style={{ padding: 24, textAlign: "center", color: "#64748b" }}>
+                      <td
+                        colSpan={10}
+                        style={{
+                          padding: 24,
+                          textAlign: "center",
+                          color: "#64748b",
+                        }}
+                      >
                         Loading employee payment summary...
                       </td>
                     </tr>
                   ) : displayedEmployeeSummary.length === 0 ? (
                     <tr>
-                      <td colSpan={10} style={{ padding: 24, textAlign: "center", color: "#64748b" }}>
+                      <td
+                        colSpan={10}
+                        style={{
+                          padding: 24,
+                          textAlign: "center",
+                          color: "#64748b",
+                        }}
+                      >
                         No employee transaction records found
                       </td>
                     </tr>
                   ) : (
-                    displayedEmployeeSummary.map((emp) => (
-                      <tr
-                        key={emp.employeeId || emp.employeeName}
-                        onClick={() =>
-                          emp.employeeId &&
-                          handleOpenEmployeeDetails(emp.employeeId)
-                        }
-                        style={{
-                          borderBottom: "1px solid #f1f5f9",
-                          cursor: emp.employeeId ? "pointer" : "default",
-                        }}
-                      >
-                        <td style={{ padding: "10px 14px" }}>
-                          <div style={{ fontWeight: 700, color: "#0f172a" }}>
-                            {emp.employeeName || "Unknown"}
-                          </div>
-                          {emp.employeeCode && (
-                            <div style={{ fontSize: 11, color: "#64748b" }}>
-                              {emp.employeeCode}
+                    displayedEmployeeSummary
+                      .slice(
+                        (empSummaryPage - 1) * summaryPageSize,
+                        empSummaryPage * summaryPageSize,
+                      )
+                      .map((emp) => (
+                        <tr
+                          key={emp.employeeId || emp.employeeName}
+                          onClick={() =>
+                            emp.employeeId &&
+                            handleOpenEmployeeDetails(emp.employeeId)
+                          }
+                          style={{
+                            borderBottom: "1px solid #f1f5f9",
+                            cursor: emp.employeeId ? "pointer" : "default",
+                          }}
+                        >
+                          <td style={{ padding: "10px 14px" }}>
+                            <div style={{ fontWeight: 700, color: "#0f172a" }}>
+                              {emp.employeeName || "Unknown"}
                             </div>
-                          )}
-                        </td>
-                        <td
-                          style={{
-                            padding: "10px 14px",
-                            textAlign: "right",
-                            fontWeight: 600,
-                          }}
-                        >
-                          {emp.totalTransactions || 0}
-                        </td>
-                        <td
-                          style={{
-                            padding: "10px 14px",
-                            textAlign: "right",
-                            fontWeight: 700,
-                            color: "#0f172a",
-                          }}
-                        >
-                          {formatINR(emp.totalPaymentAmount || 0)}
-                        </td>
-                        <td style={{ padding: "10px 14px", textAlign: "right", color: "#0284c7", fontWeight: 600 }}>
-                          {formatINR(emp.salaryPaid || 0)}
-                        </td>
-                        <td
-                          style={{
-                            padding: "10px 14px",
-                            textAlign: "right",
-                            color: "#7c3aed",
-                            fontWeight: 600,
-                          }}
-                        >
-                          {formatINR(emp.totalAdvancePayments || 0)}
-                        </td>
-                        <td
-                          style={{
-                            padding: "10px 14px",
-                            textAlign: "right",
-                            color: "#15803d",
-                            fontWeight: 600,
-                          }}
-                        >
-                          {formatINR(emp.totalPaymentReceived || 0)}
-                        </td>
-                        <td
-                          style={{
-                            padding: "10px 14px",
-                            textAlign: "right",
-                            color: "#0369a1",
-                            fontWeight: 600,
-                          }}
-                        >
-                          {formatINR(emp.recoverableAmount || 0)}
-                        </td>
-                        <td
-                          style={{
-                            padding: "10px 14px",
-                            textAlign: "right",
-                            color: "#b45309",
-                            fontWeight: 600,
-                          }}
-                        >
-                          {formatINR(emp.nonRecoverableAmount || 0)}
-                        </td>
-                        <td
-                          style={{
-                            padding: "10px 14px",
-                            textAlign: "right",
-                            color: "#dc2626",
-                            fontWeight: 600,
-                          }}
-                        >
-                          {formatINR(emp.refundAmount || 0)}
-                        </td>
-                        <td
-                          style={{
-                            padding: "10px 14px",
-                            textAlign: "right",
-                            color: "#be123c",
-                            fontWeight: 700,
-                          }}
-                        >
-                          {formatINR(emp.outstandingAmount || 0)}
-                        </td>
-                      </tr>
-                    ))
+                            {emp.employeeCode && (
+                              <div style={{ fontSize: 11, color: "#64748b" }}>
+                                {emp.employeeCode}
+                              </div>
+                            )}
+                          </td>
+                          <td
+                            style={{
+                              padding: "10px 14px",
+                              textAlign: "right",
+                              fontWeight: 600,
+                            }}
+                          >
+                            {emp.totalTransactions || 0}
+                          </td>
+                          <td
+                            style={{
+                              padding: "10px 14px",
+                              textAlign: "right",
+                              fontWeight: 700,
+                              color: "#0f172a",
+                            }}
+                          >
+                            {formatINR(emp.totalPaymentAmount || 0)}
+                          </td>
+                          <td
+                            style={{
+                              padding: "10px 14px",
+                              textAlign: "right",
+                              color: "#0284c7",
+                              fontWeight: 600,
+                            }}
+                          >
+                            {formatINR(emp.salaryPaid || 0)}
+                          </td>
+                          <td
+                            style={{
+                              padding: "10px 14px",
+                              textAlign: "right",
+                              color: "#7c3aed",
+                              fontWeight: 600,
+                            }}
+                          >
+                            {formatINR(emp.totalAdvancePayments || 0)}
+                          </td>
+                          <td
+                            style={{
+                              padding: "10px 14px",
+                              textAlign: "right",
+                              color: "#15803d",
+                              fontWeight: 600,
+                            }}
+                          >
+                            {formatINR(emp.totalPaymentReceived || 0)}
+                          </td>
+                          <td
+                            style={{
+                              padding: "10px 14px",
+                              textAlign: "right",
+                              color: "#0369a1",
+                              fontWeight: 600,
+                            }}
+                          >
+                            {formatINR(emp.recoverableAmount || 0)}
+                          </td>
+                          <td
+                            style={{
+                              padding: "10px 14px",
+                              textAlign: "right",
+                              color: "#b45309",
+                              fontWeight: 600,
+                            }}
+                          >
+                            {formatINR(emp.nonRecoverableAmount || 0)}
+                          </td>
+                          <td
+                            style={{
+                              padding: "10px 14px",
+                              textAlign: "right",
+                              color: "#dc2626",
+                              fontWeight: 600,
+                            }}
+                          >
+                            {formatINR(emp.refundAmount || 0)}
+                          </td>
+                          <td
+                            style={{
+                              padding: "10px 14px",
+                              textAlign: "right",
+                              color: "#be123c",
+                              fontWeight: 700,
+                            }}
+                          >
+                            {formatINR(emp.outstandingAmount || 0)}
+                          </td>
+                        </tr>
+                      ))
                   )}
                 </tbody>
                 {displayedEmployeeSummary.length > 0 && (
@@ -2572,7 +2840,13 @@ export default function TransactionHistoryPage({
                       <td style={{ padding: "10px 14px", textAlign: "right" }}>
                         {formatINR(employeeGrandTotals.totalPaymentAmount)}
                       </td>
-                      <td style={{ padding: "10px 14px", textAlign: "right", color: "#0284c7" }}>
+                      <td
+                        style={{
+                          padding: "10px 14px",
+                          textAlign: "right",
+                          color: "#0284c7",
+                        }}
+                      >
                         {formatINR(employeeGrandTotals.salaryPaid)}
                       </td>
                       <td
@@ -2634,6 +2908,89 @@ export default function TransactionHistoryPage({
                 )}
               </table>
             </div>
+            {displayedEmployeeSummary.length > 0 && (
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                  gap: 8,
+                  padding: "10px 14px",
+                  background: "#f8fafc",
+                  borderTop: "1px solid #e2e8f0",
+                }}
+              >
+                <span
+                  style={{ fontSize: 12, color: "#64748b", fontWeight: 600 }}
+                >
+                  Showing {(empSummaryPage - 1) * summaryPageSize + 1}–
+                  {Math.min(
+                    empSummaryPage * summaryPageSize,
+                    displayedEmployeeSummary.length,
+                  )}{" "}
+                  of {displayedEmployeeSummary.length} employees
+                </span>
+                <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                  <button
+                    disabled={empSummaryPage === 1}
+                    onClick={() => setEmpSummaryPage((p) => Math.max(1, p - 1))}
+                    style={{
+                      padding: "4px 10px",
+                      fontSize: 12,
+                      borderRadius: 4,
+                      border: "1px solid #cbd5e1",
+                      background: empSummaryPage === 1 ? "#f1f5f9" : "#ffffff",
+                      cursor: empSummaryPage === 1 ? "not-allowed" : "pointer",
+                    }}
+                  >
+                    Previous
+                  </button>
+                  <span
+                    style={{ fontSize: 12, fontWeight: 600, color: "#334155" }}
+                  >
+                    Page {empSummaryPage} of{" "}
+                    {Math.max(
+                      1,
+                      Math.ceil(
+                        displayedEmployeeSummary.length / summaryPageSize,
+                      ),
+                    )}
+                  </span>
+                  <button
+                    disabled={
+                      empSummaryPage >=
+                      Math.ceil(
+                        displayedEmployeeSummary.length / summaryPageSize,
+                      )
+                    }
+                    onClick={() => setEmpSummaryPage((p) => p + 1)}
+                    style={{
+                      padding: "4px 10px",
+                      fontSize: 12,
+                      borderRadius: 4,
+                      border: "1px solid #cbd5e1",
+                      background:
+                        empSummaryPage >=
+                        Math.ceil(
+                          displayedEmployeeSummary.length / summaryPageSize,
+                        )
+                          ? "#f1f5f9"
+                          : "#ffffff",
+                      cursor:
+                        empSummaryPage >=
+                        Math.ceil(
+                          displayedEmployeeSummary.length / summaryPageSize,
+                        )
+                          ? "not-allowed"
+                          : "pointer",
+                    }}
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -2661,8 +3018,22 @@ export default function TransactionHistoryPage({
               }}
             >
               <div>
-                <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                  <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: "#0f172a" }}>
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 8,
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <h3
+                    style={{
+                      margin: 0,
+                      fontSize: 15,
+                      fontWeight: 700,
+                      color: "#0f172a",
+                    }}
+                  >
                     Client-wise Payment Summary
                   </h3>
                   {selectedTxList.length > 0 && (
@@ -2676,11 +3047,14 @@ export default function TransactionHistoryPage({
                         color: "#166534",
                       }}
                     >
-                      {selectedTxList.length} TXN Selected • Total {formatINR(clientGrandTotals.totalAmount)}
+                      {selectedTxList.length} TXN Selected • Total{" "}
+                      {formatINR(clientGrandTotals.totalAmount)}
                     </span>
                   )}
                 </div>
-                <p style={{ margin: "2px 0 0", fontSize: 12, color: "#64748b" }}>
+                <p
+                  style={{ margin: "2px 0 0", fontSize: 12, color: "#64748b" }}
+                >
                   {selectedTxList.length > 0
                     ? "Showing calculated client totals for selected Transaction IDs. Click any client for full history."
                     : "Select transactions above by TXN ID to calculate client totals, or click any client to view full history."}
@@ -2723,65 +3097,207 @@ export default function TransactionHistoryPage({
               </div>
             </div>
             <div style={{ overflowX: "auto" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+              <table
+                style={{
+                  width: "100%",
+                  borderCollapse: "collapse",
+                  fontSize: 12,
+                }}
+              >
                 <thead>
-                  <tr style={{ background: "#f8fafc", borderBottom: "1px solid #e2e8f0", textAlign: "left" }}>
-                    <th style={{ padding: "10px 14px", fontWeight: 700, color: "#475569" }}>CLIENT</th>
-                    <th style={{ padding: "10px 14px", fontWeight: 700, color: "#475569", textAlign: "right" }}>TXNS</th>
-                    <th style={{ padding: "10px 14px", fontWeight: 700, color: "#475569", textAlign: "right" }}>TOTAL AMOUNT</th>
-                    <th style={{ padding: "10px 14px", fontWeight: 700, color: "#475569", textAlign: "right" }}>CLIENT RECEIVED</th>
-                    <th style={{ padding: "10px 14px", fontWeight: 700, color: "#475569", textAlign: "right" }}>ADVANCES</th>
-                    <th style={{ padding: "10px 14px", fontWeight: 700, color: "#475569", textAlign: "right" }}>PENDING</th>
-                    <th style={{ padding: "10px 14px", fontWeight: 700, color: "#475569", textAlign: "right" }}>REFUNDS</th>
+                  <tr
+                    style={{
+                      background: "#f8fafc",
+                      borderBottom: "1px solid #e2e8f0",
+                      textAlign: "left",
+                    }}
+                  >
+                    <th
+                      style={{
+                        padding: "10px 14px",
+                        fontWeight: 700,
+                        color: "#475569",
+                      }}
+                    >
+                      CLIENT
+                    </th>
+                    <th
+                      style={{
+                        padding: "10px 14px",
+                        fontWeight: 700,
+                        color: "#475569",
+                        textAlign: "right",
+                      }}
+                    >
+                      TXNS
+                    </th>
+                    <th
+                      style={{
+                        padding: "10px 14px",
+                        fontWeight: 700,
+                        color: "#475569",
+                        textAlign: "right",
+                      }}
+                    >
+                      TOTAL AMOUNT
+                    </th>
+                    <th
+                      style={{
+                        padding: "10px 14px",
+                        fontWeight: 700,
+                        color: "#475569",
+                        textAlign: "right",
+                      }}
+                    >
+                      CLIENT RECEIVED
+                    </th>
+                    <th
+                      style={{
+                        padding: "10px 14px",
+                        fontWeight: 700,
+                        color: "#475569",
+                        textAlign: "right",
+                      }}
+                    >
+                      ADVANCES
+                    </th>
+                    <th
+                      style={{
+                        padding: "10px 14px",
+                        fontWeight: 700,
+                        color: "#475569",
+                        textAlign: "right",
+                      }}
+                    >
+                      PENDING
+                    </th>
+                    <th
+                      style={{
+                        padding: "10px 14px",
+                        fontWeight: 700,
+                        color: "#475569",
+                        textAlign: "right",
+                      }}
+                    >
+                      REFUNDS
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   {clientSummaryLoading && selectedTxList.length === 0 ? (
                     <tr>
-                      <td colSpan={7} style={{ padding: 24, textAlign: "center", color: "#64748b" }}>
+                      <td
+                        colSpan={7}
+                        style={{
+                          padding: 24,
+                          textAlign: "center",
+                          color: "#64748b",
+                        }}
+                      >
                         Loading client payment summary...
                       </td>
                     </tr>
                   ) : displayedClientSummary.length === 0 ? (
                     <tr>
-                      <td colSpan={7} style={{ padding: 24, textAlign: "center", color: "#64748b" }}>
+                      <td
+                        colSpan={7}
+                        style={{
+                          padding: 24,
+                          textAlign: "center",
+                          color: "#64748b",
+                        }}
+                      >
                         No client transaction records found
                       </td>
                     </tr>
                   ) : (
-                    displayedClientSummary.map((c) => (
-                      <tr
-                        key={c.clientKey || c.clientName}
-                        onClick={() => c.clientKey && handleOpenClientDetails(c.clientKey)}
-                        style={{
-                          borderBottom: "1px solid #f1f5f9",
-                          cursor: c.clientKey ? "pointer" : "default",
-                        }}
-                      >
-                        <td style={{ padding: "10px 14px" }}>
-                          <div style={{ fontWeight: 700, color: "#0f172a" }}>{c.clientName || "Client"}</div>
-                          {c.phone && <div style={{ fontSize: 11, color: "#64748b" }}>{c.phone}</div>}
-                        </td>
-                        <td style={{ padding: "10px 14px", textAlign: "right", fontWeight: 600 }}>
-                          {c.totalTransactions || 0}
-                        </td>
-                        <td style={{ padding: "10px 14px", textAlign: "right", fontWeight: 700, color: "#0f172a" }}>
-                          {formatINR(c.totalAmount || 0)}
-                        </td>
-                        <td style={{ padding: "10px 14px", textAlign: "right", color: "#15803d", fontWeight: 600 }}>
-                          {formatINR(c.totalReceived || 0)}
-                        </td>
-                        <td style={{ padding: "10px 14px", textAlign: "right", color: "#7c3aed", fontWeight: 600 }}>
-                          {formatINR(c.totalAdvances || 0)}
-                        </td>
-                        <td style={{ padding: "10px 14px", textAlign: "right", color: "#d97706", fontWeight: 600 }}>
-                          {formatINR(c.pendingAmount || 0)}
-                        </td>
-                        <td style={{ padding: "10px 14px", textAlign: "right", color: "#dc2626", fontWeight: 600 }}>
-                          {formatINR(c.refundAmount || 0)}
-                        </td>
-                      </tr>
-                    ))
+                    displayedClientSummary
+                      .slice(
+                        (clientSummaryPage - 1) * summaryPageSize,
+                        clientSummaryPage * summaryPageSize,
+                      )
+                      .map((c) => (
+                        <tr
+                          key={c.clientKey || c.clientName}
+                          onClick={() =>
+                            c.clientKey && handleOpenClientDetails(c.clientKey)
+                          }
+                          style={{
+                            borderBottom: "1px solid #f1f5f9",
+                            cursor: c.clientKey ? "pointer" : "default",
+                          }}
+                        >
+                          <td style={{ padding: "10px 14px" }}>
+                            <div style={{ fontWeight: 700, color: "#0f172a" }}>
+                              {c.clientName || "Client"}
+                            </div>
+                            {c.phone && (
+                              <div style={{ fontSize: 11, color: "#64748b" }}>
+                                {c.phone}
+                              </div>
+                            )}
+                          </td>
+                          <td
+                            style={{
+                              padding: "10px 14px",
+                              textAlign: "right",
+                              fontWeight: 600,
+                            }}
+                          >
+                            {c.totalTransactions || 0}
+                          </td>
+                          <td
+                            style={{
+                              padding: "10px 14px",
+                              textAlign: "right",
+                              fontWeight: 700,
+                              color: "#0f172a",
+                            }}
+                          >
+                            {formatINR(c.totalAmount || 0)}
+                          </td>
+                          <td
+                            style={{
+                              padding: "10px 14px",
+                              textAlign: "right",
+                              color: "#15803d",
+                              fontWeight: 600,
+                            }}
+                          >
+                            {formatINR(c.totalReceived || 0)}
+                          </td>
+                          <td
+                            style={{
+                              padding: "10px 14px",
+                              textAlign: "right",
+                              color: "#7c3aed",
+                              fontWeight: 600,
+                            }}
+                          >
+                            {formatINR(c.totalAdvances || 0)}
+                          </td>
+                          <td
+                            style={{
+                              padding: "10px 14px",
+                              textAlign: "right",
+                              color: "#d97706",
+                              fontWeight: 600,
+                            }}
+                          >
+                            {formatINR(c.pendingAmount || 0)}
+                          </td>
+                          <td
+                            style={{
+                              padding: "10px 14px",
+                              textAlign: "right",
+                              color: "#dc2626",
+                              fontWeight: 600,
+                            }}
+                          >
+                            {formatINR(c.refundAmount || 0)}
+                          </td>
+                        </tr>
+                      ))
                   )}
                 </tbody>
                 {displayedClientSummary.length > 0 && (
@@ -2795,7 +3311,11 @@ export default function TransactionHistoryPage({
                       }}
                     >
                       <td style={{ padding: "10px 14px" }}>
-                        TOTAL ({displayedClientSummary.length} {displayedClientSummary.length === 1 ? "Client" : "Clients"})
+                        TOTAL ({displayedClientSummary.length}{" "}
+                        {displayedClientSummary.length === 1
+                          ? "Client"
+                          : "Clients"}
+                        )
                       </td>
                       <td style={{ padding: "10px 14px", textAlign: "right" }}>
                         {clientGrandTotals.totalTransactions}
@@ -2803,16 +3323,40 @@ export default function TransactionHistoryPage({
                       <td style={{ padding: "10px 14px", textAlign: "right" }}>
                         {formatINR(clientGrandTotals.totalAmount)}
                       </td>
-                      <td style={{ padding: "10px 14px", textAlign: "right", color: "#15803d" }}>
+                      <td
+                        style={{
+                          padding: "10px 14px",
+                          textAlign: "right",
+                          color: "#15803d",
+                        }}
+                      >
                         {formatINR(clientGrandTotals.totalReceived)}
                       </td>
-                      <td style={{ padding: "10px 14px", textAlign: "right", color: "#7c3aed" }}>
+                      <td
+                        style={{
+                          padding: "10px 14px",
+                          textAlign: "right",
+                          color: "#7c3aed",
+                        }}
+                      >
                         {formatINR(clientGrandTotals.totalAdvances)}
                       </td>
-                      <td style={{ padding: "10px 14px", textAlign: "right", color: "#d97706" }}>
+                      <td
+                        style={{
+                          padding: "10px 14px",
+                          textAlign: "right",
+                          color: "#d97706",
+                        }}
+                      >
                         {formatINR(clientGrandTotals.pendingAmount)}
                       </td>
-                      <td style={{ padding: "10px 14px", textAlign: "right", color: "#dc2626" }}>
+                      <td
+                        style={{
+                          padding: "10px 14px",
+                          textAlign: "right",
+                          color: "#dc2626",
+                        }}
+                      >
                         {formatINR(clientGrandTotals.refundAmount)}
                       </td>
                     </tr>
@@ -2820,6 +3364,91 @@ export default function TransactionHistoryPage({
                 )}
               </table>
             </div>
+            {displayedClientSummary.length > 0 && (
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                  gap: 8,
+                  padding: "10px 14px",
+                  background: "#f8fafc",
+                  borderTop: "1px solid #e2e8f0",
+                }}
+              >
+                <span
+                  style={{ fontSize: 12, color: "#64748b", fontWeight: 600 }}
+                >
+                  Showing {(clientSummaryPage - 1) * summaryPageSize + 1}–
+                  {Math.min(
+                    clientSummaryPage * summaryPageSize,
+                    displayedClientSummary.length,
+                  )}{" "}
+                  of {displayedClientSummary.length} clients
+                </span>
+                <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                  <button
+                    disabled={clientSummaryPage === 1}
+                    onClick={() =>
+                      setClientSummaryPage((p) => Math.max(1, p - 1))
+                    }
+                    style={{
+                      padding: "4px 10px",
+                      fontSize: 12,
+                      borderRadius: 4,
+                      border: "1px solid #cbd5e1",
+                      background:
+                        clientSummaryPage === 1 ? "#f1f5f9" : "#ffffff",
+                      cursor:
+                        clientSummaryPage === 1 ? "not-allowed" : "pointer",
+                    }}
+                  >
+                    Previous
+                  </button>
+                  <span
+                    style={{ fontSize: 12, fontWeight: 600, color: "#334155" }}
+                  >
+                    Page {clientSummaryPage} of{" "}
+                    {Math.max(
+                      1,
+                      Math.ceil(
+                        displayedClientSummary.length / summaryPageSize,
+                      ),
+                    )}
+                  </span>
+                  <button
+                    disabled={
+                      clientSummaryPage >=
+                      Math.ceil(displayedClientSummary.length / summaryPageSize)
+                    }
+                    onClick={() => setClientSummaryPage((p) => p + 1)}
+                    style={{
+                      padding: "4px 10px",
+                      fontSize: 12,
+                      borderRadius: 4,
+                      border: "1px solid #cbd5e1",
+                      background:
+                        clientSummaryPage >=
+                        Math.ceil(
+                          displayedClientSummary.length / summaryPageSize,
+                        )
+                          ? "#f1f5f9"
+                          : "#ffffff",
+                      cursor:
+                        clientSummaryPage >=
+                        Math.ceil(
+                          displayedClientSummary.length / summaryPageSize,
+                        )
+                          ? "not-allowed"
+                          : "pointer",
+                    }}
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -2859,12 +3488,25 @@ export default function TransactionHistoryPage({
                 }}
               >
                 <div>
-                  <h3 style={{ margin: 0, fontSize: 17, fontWeight: 700, color: "#0f172a" }}>
-                    {selectedClientDetails?.client?.name || "Client"} — Payment Profile
+                  <h3
+                    style={{
+                      margin: 0,
+                      fontSize: 17,
+                      fontWeight: 700,
+                      color: "#0f172a",
+                    }}
+                  >
+                    {selectedClientDetails?.client?.name || "Client"} — Payment
+                    Profile
                   </h3>
                   {selectedClientDetails?.client && (
-                    <div style={{ fontSize: 12, color: "#64748b", marginTop: 2 }}>
-                      {selectedClientDetails.client.phone || ""} {selectedClientDetails.client.email ? `• ${selectedClientDetails.client.email}` : ""}
+                    <div
+                      style={{ fontSize: 12, color: "#64748b", marginTop: 2 }}
+                    >
+                      {selectedClientDetails.client.phone || ""}{" "}
+                      {selectedClientDetails.client.email
+                        ? `• ${selectedClientDetails.client.email}`
+                        : ""}
                     </div>
                   )}
                 </div>
@@ -2887,80 +3529,242 @@ export default function TransactionHistoryPage({
               </div>
 
               {clientDetailLoading || !selectedClientDetails ? (
-                <div style={{ padding: 32, textAlign: "center", color: "#64748b" }}>
+                <div
+                  style={{ padding: 32, textAlign: "center", color: "#64748b" }}
+                >
                   Loading client payment details...
                 </div>
               ) : (
-                <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+                <div
+                  style={{ display: "flex", flexDirection: "column", gap: 16 }}
+                >
                   <div
                     style={{
                       display: "grid",
-                      gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
+                      gridTemplateColumns:
+                        "repeat(auto-fit, minmax(150px, 1fr))",
                       gap: 10,
                     }}
                   >
-                    <div style={{ padding: 10, borderRadius: 8, background: "#f8fafc", border: "1px solid #e2e8f0" }}>
-                      <div style={{ fontSize: 11, color: "#64748b" }}>Total Transactions</div>
-                      <div style={{ fontSize: 16, fontWeight: 700, color: "#0f172a" }}>
+                    <div
+                      style={{
+                        padding: 10,
+                        borderRadius: 8,
+                        background: "#f8fafc",
+                        border: "1px solid #e2e8f0",
+                      }}
+                    >
+                      <div style={{ fontSize: 11, color: "#64748b" }}>
+                        Total Transactions
+                      </div>
+                      <div
+                        style={{
+                          fontSize: 16,
+                          fontWeight: 700,
+                          color: "#0f172a",
+                        }}
+                      >
                         {selectedClientDetails.summary?.totalTransactions || 0}
                       </div>
                     </div>
-                    <div style={{ padding: 10, borderRadius: 8, background: "#f0fdf4", border: "1px solid #bbf7d0" }}>
-                      <div style={{ fontSize: 11, color: "#15803d" }}>Client Received</div>
-                      <div style={{ fontSize: 16, fontWeight: 700, color: "#166534" }}>
-                        {formatINR(selectedClientDetails.summary?.totalReceived || 0)}
+                    <div
+                      style={{
+                        padding: 10,
+                        borderRadius: 8,
+                        background: "#f0fdf4",
+                        border: "1px solid #bbf7d0",
+                      }}
+                    >
+                      <div style={{ fontSize: 11, color: "#15803d" }}>
+                        Client Received
+                      </div>
+                      <div
+                        style={{
+                          fontSize: 16,
+                          fontWeight: 700,
+                          color: "#166534",
+                        }}
+                      >
+                        {formatINR(
+                          selectedClientDetails.summary?.totalReceived || 0,
+                        )}
                       </div>
                     </div>
-                    <div style={{ padding: 10, borderRadius: 8, background: "#f5f3ff", border: "1px solid #ddd6fe" }}>
-                      <div style={{ fontSize: 11, color: "#7c3aed" }}>Client Advances</div>
-                      <div style={{ fontSize: 16, fontWeight: 700, color: "#5b21b6" }}>
-                        {formatINR(selectedClientDetails.summary?.totalAdvances || 0)}
+                    <div
+                      style={{
+                        padding: 10,
+                        borderRadius: 8,
+                        background: "#f5f3ff",
+                        border: "1px solid #ddd6fe",
+                      }}
+                    >
+                      <div style={{ fontSize: 11, color: "#7c3aed" }}>
+                        Client Advances
+                      </div>
+                      <div
+                        style={{
+                          fontSize: 16,
+                          fontWeight: 700,
+                          color: "#5b21b6",
+                        }}
+                      >
+                        {formatINR(
+                          selectedClientDetails.summary?.totalAdvances || 0,
+                        )}
                       </div>
                     </div>
-                    <div style={{ padding: 10, borderRadius: 8, background: "#fffbeb", border: "1px solid #fde68a" }}>
-                      <div style={{ fontSize: 11, color: "#b45309" }}>Pending Balance</div>
-                      <div style={{ fontSize: 16, fontWeight: 700, color: "#92400e" }}>
-                        {formatINR(selectedClientDetails.summary?.pendingAmount || 0)}
+                    <div
+                      style={{
+                        padding: 10,
+                        borderRadius: 8,
+                        background: "#fffbeb",
+                        border: "1px solid #fde68a",
+                      }}
+                    >
+                      <div style={{ fontSize: 11, color: "#b45309" }}>
+                        Pending Balance
+                      </div>
+                      <div
+                        style={{
+                          fontSize: 16,
+                          fontWeight: 700,
+                          color: "#92400e",
+                        }}
+                      >
+                        {formatINR(
+                          selectedClientDetails.summary?.pendingAmount || 0,
+                        )}
                       </div>
                     </div>
-                    <div style={{ padding: 10, borderRadius: 8, background: "#fef2f2", border: "1px solid #fecaca" }}>
-                      <div style={{ fontSize: 11, color: "#dc2626" }}>Total Refunds</div>
-                      <div style={{ fontSize: 16, fontWeight: 700, color: "#991b1b" }}>
-                        {formatINR(selectedClientDetails.summary?.refundAmount || 0)}
+                    <div
+                      style={{
+                        padding: 10,
+                        borderRadius: 8,
+                        background: "#fef2f2",
+                        border: "1px solid #fecaca",
+                      }}
+                    >
+                      <div style={{ fontSize: 11, color: "#dc2626" }}>
+                        Total Refunds
+                      </div>
+                      <div
+                        style={{
+                          fontSize: 16,
+                          fontWeight: 700,
+                          color: "#991b1b",
+                        }}
+                      >
+                        {formatINR(
+                          selectedClientDetails.summary?.refundAmount || 0,
+                        )}
                       </div>
                     </div>
                   </div>
 
                   <div>
-                    <h4 style={{ margin: "0 0 8px", fontSize: 13, fontWeight: 700, color: "#0f172a" }}>
+                    <h4
+                      style={{
+                        margin: "0 0 8px",
+                        fontSize: 13,
+                        fontWeight: 700,
+                        color: "#0f172a",
+                      }}
+                    >
                       Employee / Admin Collection Breakdown
                     </h4>
-                    <div style={{ overflowX: "auto", border: "1px solid #e2e8f0", borderRadius: 8 }}>
-                      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+                    <div
+                      style={{
+                        overflowX: "auto",
+                        border: "1px solid #e2e8f0",
+                        borderRadius: 8,
+                      }}
+                    >
+                      <table
+                        style={{
+                          width: "100%",
+                          borderCollapse: "collapse",
+                          fontSize: 12,
+                        }}
+                      >
                         <thead>
-                          <tr style={{ background: "#f8fafc", borderBottom: "1px solid #e2e8f0", textAlign: "left" }}>
-                            <th style={{ padding: "8px 12px" }}>Employee / Admin</th>
-                            <th style={{ padding: "8px 12px", textAlign: "right" }}>Txns</th>
-                            <th style={{ padding: "8px 12px", textAlign: "right" }}>Total Amount</th>
+                          <tr
+                            style={{
+                              background: "#f8fafc",
+                              borderBottom: "1px solid #e2e8f0",
+                              textAlign: "left",
+                            }}
+                          >
+                            <th style={{ padding: "8px 12px" }}>
+                              Employee / Admin
+                            </th>
+                            <th
+                              style={{
+                                padding: "8px 12px",
+                                textAlign: "right",
+                              }}
+                            >
+                              Txns
+                            </th>
+                            <th
+                              style={{
+                                padding: "8px 12px",
+                                textAlign: "right",
+                              }}
+                            >
+                              Total Amount
+                            </th>
                           </tr>
                         </thead>
                         <tbody>
-                          {(selectedClientDetails.employeeBreakdown || []).length === 0 ? (
+                          {(selectedClientDetails.employeeBreakdown || [])
+                            .length === 0 ? (
                             <tr>
-                              <td colSpan={3} style={{ padding: 12, textAlign: "center", color: "#64748b" }}>
+                              <td
+                                colSpan={3}
+                                style={{
+                                  padding: 12,
+                                  textAlign: "center",
+                                  color: "#64748b",
+                                }}
+                              >
                                 No records
                               </td>
                             </tr>
                           ) : (
-                            selectedClientDetails.employeeBreakdown.map((e, idx) => (
-                              <tr key={idx} style={{ borderBottom: "1px solid #f1f5f9" }}>
-                                <td style={{ padding: "8px 12px", fontWeight: 600 }}>{e.employeeName || "Admin"}</td>
-                                <td style={{ padding: "8px 12px", textAlign: "right" }}>{e.count || 0}</td>
-                                <td style={{ padding: "8px 12px", textAlign: "right", fontWeight: 700 }}>
-                                  {formatINR(e.totalAmount || 0)}
-                                </td>
-                              </tr>
-                            ))
+                            selectedClientDetails.employeeBreakdown.map(
+                              (e, idx) => (
+                                <tr
+                                  key={idx}
+                                  style={{ borderBottom: "1px solid #f1f5f9" }}
+                                >
+                                  <td
+                                    style={{
+                                      padding: "8px 12px",
+                                      fontWeight: 600,
+                                    }}
+                                  >
+                                    {e.employeeName || "Admin"}
+                                  </td>
+                                  <td
+                                    style={{
+                                      padding: "8px 12px",
+                                      textAlign: "right",
+                                    }}
+                                  >
+                                    {e.count || 0}
+                                  </td>
+                                  <td
+                                    style={{
+                                      padding: "8px 12px",
+                                      textAlign: "right",
+                                      fontWeight: 700,
+                                    }}
+                                  >
+                                    {formatINR(e.totalAmount || 0)}
+                                  </td>
+                                </tr>
+                              ),
+                            )
                           )}
                         </tbody>
                       </table>
@@ -2968,36 +3772,98 @@ export default function TransactionHistoryPage({
                   </div>
 
                   <div>
-                    <h4 style={{ margin: "0 0 8px", fontSize: 13, fontWeight: 700, color: "#0f172a" }}>
+                    <h4
+                      style={{
+                        margin: "0 0 8px",
+                        fontSize: 13,
+                        fontWeight: 700,
+                        color: "#0f172a",
+                      }}
+                    >
                       Date-wise Transaction History
                     </h4>
-                    <div style={{ overflowX: "auto", border: "1px solid #e2e8f0", borderRadius: 8 }}>
-                      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+                    <div
+                      style={{
+                        overflowX: "auto",
+                        border: "1px solid #e2e8f0",
+                        borderRadius: 8,
+                      }}
+                    >
+                      <table
+                        style={{
+                          width: "100%",
+                          borderCollapse: "collapse",
+                          fontSize: 12,
+                        }}
+                      >
                         <thead>
-                          <tr style={{ background: "#f8fafc", borderBottom: "1px solid #e2e8f0", textAlign: "left" }}>
+                          <tr
+                            style={{
+                              background: "#f8fafc",
+                              borderBottom: "1px solid #e2e8f0",
+                              textAlign: "left",
+                            }}
+                          >
                             <th style={{ padding: "8px 12px" }}>TXN ID</th>
                             <th style={{ padding: "8px 12px" }}>Date</th>
-                            <th style={{ padding: "8px 12px" }}>Employee / Admin</th>
+                            <th style={{ padding: "8px 12px" }}>
+                              Employee / Admin
+                            </th>
                             <th style={{ padding: "8px 12px" }}>Type</th>
                             <th style={{ padding: "8px 12px" }}>Status</th>
-                            <th style={{ padding: "8px 12px", textAlign: "right" }}>Amount</th>
+                            <th
+                              style={{
+                                padding: "8px 12px",
+                                textAlign: "right",
+                              }}
+                            >
+                              Amount
+                            </th>
                           </tr>
                         </thead>
                         <tbody>
-                          {(selectedClientDetails.transactions || []).map((t) => (
-                            <tr key={t._id} style={{ borderBottom: "1px solid #f1f5f9" }}>
-                              <td style={{ padding: "8px 12px", fontFamily: "monospace" }}>{t.transactionId}</td>
-                              <td style={{ padding: "8px 12px" }}>
-                                {t.createdAt ? new Date(t.createdAt).toLocaleDateString("en-IN") : "-"}
-                              </td>
-                              <td style={{ padding: "8px 12px" }}>{t.employeeName || t.adminName || "-"}</td>
-                              <td style={{ padding: "8px 12px" }}>{t.transactionType || "-"}</td>
-                              <td style={{ padding: "8px 12px" }}>{t.status || "-"}</td>
-                              <td style={{ padding: "8px 12px", textAlign: "right", fontWeight: 700 }}>
-                                {formatINR(t.amount || 0)}
-                              </td>
-                            </tr>
-                          ))}
+                          {(selectedClientDetails.transactions || []).map(
+                            (t) => (
+                              <tr
+                                key={t._id}
+                                style={{ borderBottom: "1px solid #f1f5f9" }}
+                              >
+                                <td
+                                  style={{
+                                    padding: "8px 12px",
+                                    fontFamily: "monospace",
+                                  }}
+                                >
+                                  {t.transactionId}
+                                </td>
+                                <td style={{ padding: "8px 12px" }}>
+                                  {t.createdAt
+                                    ? new Date(t.createdAt).toLocaleDateString(
+                                        "en-IN",
+                                      )
+                                    : "-"}
+                                </td>
+                                <td style={{ padding: "8px 12px" }}>
+                                  {t.employeeName || t.adminName || "-"}
+                                </td>
+                                <td style={{ padding: "8px 12px" }}>
+                                  {t.transactionType || "-"}
+                                </td>
+                                <td style={{ padding: "8px 12px" }}>
+                                  {t.status || "-"}
+                                </td>
+                                <td
+                                  style={{
+                                    padding: "8px 12px",
+                                    textAlign: "right",
+                                    fontWeight: 700,
+                                  }}
+                                >
+                                  {formatINR(t.amount || 0)}
+                                </td>
+                              </tr>
+                            ),
+                          )}
                         </tbody>
                       </table>
                     </div>
