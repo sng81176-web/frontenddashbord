@@ -151,6 +151,7 @@ export default function CRMPage() {
 
   // Modals
   const [showAddLeadModal, setShowAddLeadModal] = useState(false);
+  const [addLeadError, setAddLeadError] = useState("");
   const [showAddFollowUpModal, setShowAddFollowUpModal] = useState(false);
   const [showAddConsultationModal, setShowAddConsultationModal] =
     useState(false);
@@ -417,20 +418,26 @@ export default function CRMPage() {
 
   const handleCreateLead = async (e) => {
     e.preventDefault();
+    setAddLeadError("");
     try {
+      const payload = { ...leadForm };
+      if (!payload.assignedEmployee) {
+        delete payload.assignedEmployee;
+      }
       if (newLeadFiles.length > 0) {
         const form = new FormData();
-        form.append("data", JSON.stringify(leadForm));
+        form.append("data", JSON.stringify(payload));
         newLeadFiles.forEach((f) => form.append("attachments", f));
         await api.post("/crm/leads", form, {
           timeout: 600000,
           headers: { "Content-Type": undefined },
         });
       } else {
-        await api.post("/crm/leads", leadForm);
+        await api.post("/crm/leads", payload);
       }
       setSuccess("Lead created successfully!");
       setShowAddLeadModal(false);
+      setAddLeadError("");
       setNewLeadFiles([]);
       setLeadForm({
         name: "",
@@ -447,7 +454,9 @@ export default function CRMPage() {
       });
       fetchCRMData();
     } catch (err) {
-      setError(err?.response?.data?.message || "Failed to create lead.");
+      const msg = err?.response?.data?.message || "Failed to create lead.";
+      setAddLeadError(msg);
+      setError(msg);
     }
   };
 
@@ -1792,6 +1801,21 @@ export default function CRMPage() {
             </div>
 
             <form onSubmit={handleCreateLead} style={styles.modalForm}>
+              {addLeadError && (
+                <div
+                  style={{
+                    backgroundColor: "#FEF2F2",
+                    border: "1px solid #FECACA",
+                    color: "#B91C1C",
+                    padding: "10px 12px",
+                    borderRadius: 8,
+                    fontSize: 13,
+                    fontWeight: 600,
+                  }}
+                >
+                  {addLeadError}
+                </div>
+              )}
               <div style={styles.formRow2}>
                 <div>
                   <label className="form-label">
