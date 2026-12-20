@@ -1,7 +1,7 @@
 /**
  * quotationWebPdf.js
  * ─────────────────────────────────────────────────────────────────────────────
- * Professional Web PDF & Print Generator for Altera Interior & Architecture Quotations.
+ * Professional Web PDF & Print Generator for ARU HOME SOLUTIONS Quotations & Transactions.
  * Generates branded multi-page printable document matching corporate standards.
  */
 
@@ -83,7 +83,7 @@ export function utf8ToBase64(str) {
 
 export function buildQuotationHtml(q) {
   const defaultCompany = {
-    name: "ALTERA INTERIOR",
+    name: "ARU HOME SOLUTIONS",
     tagline: "The Modern Home Maker • Interior | Architect | Construction",
     address:
       "Plot 16/2, Dhanwapur Village, Behind ATS Triumph Tower, Dwarka Expressway, Sec-104, Gurugram (HR)",
@@ -463,7 +463,7 @@ export function buildQuotationHtml(q) {
         <tr>
           <td class="font-bold">${escapeHtml(paySummary.paymentStatus.replace("_", " "))}</td>
           <td class="right font-bold">${formatINR(paySummary.totalAmount || grandTotal)}</td>
-          <td class="right font-bold" style="color: #7A131A;">${formatINR(paySummary.paidAmount)}</td>
+          <td class="right font-bold" style="color: #A77B16;">${formatINR(paySummary.paidAmount)}</td>
           <td class="right font-bold" style="color: #DC2626;">${formatINR(paySummary.remainingAmount)}</td>
         </tr>
       </tbody>
@@ -520,7 +520,7 @@ export function buildQuotationHtml(q) {
                   : stUpper === "PENDING"
                     ? "#B45309"
                     : stUpper === "REFUNDED"
-                      ? "#7A131A"
+                      ? "#A77B16"
                       : "#DC2626";
 
               return `
@@ -562,7 +562,7 @@ export function buildQuotationHtml(q) {
 
   // ── Bank Details ───────────────────────────────────────────────────────────
   const bank = q.bankDetails || {
-    accountName: "Altera Interior",
+    accountName: "ARU HOME SOLUTIONS",
     bankName: "IndusInd Bank Limited",
     accountNumber: "201002880175",
     ifscCode: "INDB0000518",
@@ -607,7 +607,7 @@ export function buildQuotationHtml(q) {
     .header-table {
       width: 100%;
       border-collapse: collapse;
-      border-bottom: 2px solid #7A131A;
+      border-bottom: 2px solid #A77B16;
       padding-bottom: 12px;
       margin-bottom: 16px;
     }
@@ -625,7 +625,7 @@ export function buildQuotationHtml(q) {
     .company-name {
       font-size: 14pt;
       font-weight: 800;
-      color: #7A131A;
+      color: #A77B16;
       letter-spacing: 0.5px;
     }
     .company-details {
@@ -640,7 +640,7 @@ export function buildQuotationHtml(q) {
     .doc-title {
       font-size: 16pt;
       font-weight: 800;
-      color: #7A131A;
+      color: #A77B16;
       letter-spacing: 1px;
       text-transform: uppercase;
     }
@@ -654,12 +654,12 @@ export function buildQuotationHtml(q) {
       display: inline-block;
       margin-top: 4px;
       padding: 2px 8px;
-      border: 1px solid #7A131A;
+      border: 1px solid #A77B16;
       font-size: 8pt;
       font-weight: 700;
       text-transform: uppercase;
-      color: #7A131A;
-      background: #FFF5F5;
+      color: #A77B16;
+      background: #FBF4E3;
       border-radius: 4px;
     }
 
@@ -682,9 +682,9 @@ export function buildQuotationHtml(q) {
       font-size: 9pt;
       font-weight: 800;
       text-transform: uppercase;
-      color: #7A131A;
+      color: #A77B16;
       letter-spacing: 0.5px;
-      border-bottom: 1.5px solid #7A131A;
+      border-bottom: 1.5px solid #A77B16;
       padding-bottom: 4px;
       margin-bottom: 6px;
     }
@@ -705,9 +705,9 @@ export function buildQuotationHtml(q) {
       font-size: 10pt;
       font-weight: 800;
       text-transform: uppercase;
-      color: #7A131A;
+      color: #A77B16;
       letter-spacing: 0.5px;
-      border-bottom: 2px solid #7A131A;
+      border-bottom: 2px solid #A77B16;
       padding-bottom: 3px;
       margin-top: 16px;
       margin-bottom: 8px;
@@ -720,8 +720,8 @@ export function buildQuotationHtml(q) {
       page-break-inside: avoid;
     }
     .room-header {
-      background: #7A131A;
-      border: 1px solid #7A131A;
+      background: #A77B16;
+      border: 1px solid #A77B16;
       border-bottom: none;
       padding: 6px 10px;
       font-size: 9.5pt;
@@ -739,8 +739,8 @@ export function buildQuotationHtml(q) {
       font-size: 8.5pt;
     }
     .item-table th {
-      background: #FFF5F5;
-      color: #7A131A;
+      background: #FBF4E3;
+      color: #A77B16;
       font-size: 8pt;
       font-weight: 700;
       text-transform: uppercase;
@@ -811,9 +811,9 @@ export function buildQuotationHtml(q) {
       border-bottom: 1px solid #E2E8F0;
     }
     .summary-table tr.grand-row td {
-      background: #FFF5F5;
-      color: #7A131A;
-      border-top: 2px solid #7A131A;
+      background: #FBF4E3;
+      color: #A77B16;
+      border-top: 2px solid #A77B16;
       font-weight: 800;
       font-size: 11pt;
       border-bottom: none;
@@ -836,8 +836,8 @@ export function buildQuotationHtml(q) {
       page-break-after: auto;
     }
     .standard-table th {
-      background: #FFF5F5;
-      color: #7A131A;
+      background: #FBF4E3;
+      color: #A77B16;
       font-size: 8pt;
       font-weight: 700;
       text-transform: uppercase;
@@ -922,7 +922,7 @@ export function buildQuotationHtml(q) {
   <table class="header-table">
     <tr>
       <td style="width: 55%; vertical-align: top;">
-        <img src="${COMPANY_LOGO_DATA_URL}" alt="Altera Interior Logo" class="company-logo" />
+        <img src="${COMPANY_LOGO_DATA_URL}" alt="ARU HOME SOLUTIONS Logo" class="company-logo" />
         <div class="company-name">${escapeHtml(company.name)}</div>
         <div class="company-details">
           ${escapeHtml(company.address)}<br />
@@ -958,7 +958,7 @@ export function buildQuotationHtml(q) {
         <div class="info-card-name">${escapeHtml(q.projectTitle || "Interior Execution")}</div>
         <div class="info-row"><strong>Project Type:</strong> ${escapeHtml(q.projectType || "Residential Interior")}</div>
         <div class="info-row"><strong>Site Address:</strong> ${escapeHtml(q.siteLocation || client.address || "Onsite")}</div>
-        <div class="info-row"><strong>Designer:</strong> ${escapeHtml(q.assignedDesignerName || "Altera Design Team")}</div>
+        <div class="info-row"><strong>Designer:</strong> ${escapeHtml(q.assignedDesignerName || "ARU HOME SOLUTIONS Design Team")}</div>
       </td>
     </tr>
   </table>
@@ -1012,8 +1012,8 @@ export function buildQuotationHtml(q) {
         discount > 0
           ? `
       <tr>
-        <td style="color: #7A131A;">Special Discount:</td>
-        <td class="right" style="color: #7A131A;">-${formatINR(discount)}</td>
+        <td style="color: #A77B16;">Special Discount:</td>
+        <td class="right" style="color: #A77B16;">-${formatINR(discount)}</td>
       </tr>`
           : ""
       }
@@ -1026,7 +1026,7 @@ export function buildQuotationHtml(q) {
           ? `
       <tr>
         <td>GST (18%):</td>
-        <td class="right" style="color: #7A131A; font-weight: 600;">As per Actuals</td>
+        <td class="right" style="color: #A77B16; font-weight: 600;">As per Actuals</td>
       </tr>`
           : `
       <tr>
@@ -1198,7 +1198,7 @@ export function buildTransactionRecordsReportHtml({
   companyDetails = null,
 }) {
   const defaultCompany = {
-    name: "ALTERA INTERIOR",
+    name: "ARU HOME SOLUTIONS",
     tagline: "The Modern Home Maker • Interior | Architect | Construction",
     address:
       "Plot 16/2, Dhanwapur Village, Behind ATS Triumph Tower, Dwarka Expressway, Sec-104, Gurugram (HR)",
@@ -1268,7 +1268,7 @@ export function buildTransactionRecordsReportHtml({
                 : stUpper === "PENDING"
                   ? "#B45309"
                   : stUpper === "REFUNDED"
-                    ? "#7A131A"
+                    ? "#A77B16"
                     : "#DC2626";
 
             return `
@@ -1284,7 +1284,7 @@ export function buildTransactionRecordsReportHtml({
               ${emp ? `<div style="font-size: 7pt; color: #64748B;">Staff: ${escapeHtml(emp)}</div>` : ""}
             </td>
             <td>
-              ${qRef ? `<div><strong style="color: #7A131A;">Q:</strong> ${escapeHtml(qRef)}</div>` : ""}
+              ${qRef ? `<div><strong style="color: #A77B16;">Q:</strong> ${escapeHtml(qRef)}</div>` : ""}
               ${invRef ? `<div><strong style="color: #0F172A;">Inv:</strong> ${escapeHtml(invRef)}</div>` : ""}
               ${!qRef && !invRef ? `<div style="color: #64748B;">—</div>` : ""}
             </td>
@@ -1332,7 +1332,7 @@ export function buildTransactionRecordsReportHtml({
     .header-table {
       width: 100%;
       border-collapse: collapse;
-      border-bottom: 2px solid #7A131A;
+      border-bottom: 2px solid #A77B16;
       padding-bottom: 12px;
       margin-bottom: 16px;
     }
@@ -1350,7 +1350,7 @@ export function buildTransactionRecordsReportHtml({
     .company-name {
       font-size: 14pt;
       font-weight: 800;
-      color: #7A131A;
+      color: #A77B16;
       letter-spacing: 0.5px;
     }
     .company-details {
@@ -1365,7 +1365,7 @@ export function buildTransactionRecordsReportHtml({
     .doc-title {
       font-size: 15pt;
       font-weight: 800;
-      color: #7A131A;
+      color: #A77B16;
       letter-spacing: 0.8px;
       text-transform: uppercase;
     }
@@ -1403,7 +1403,7 @@ export function buildTransactionRecordsReportHtml({
     .metric-card {
       display: table-cell;
       width: 25%;
-      background: #FFF5F5;
+      background: #FBF4E3;
       border: 1px solid #CBD5E1;
       border-radius: 4px;
       padding: 8px 10px;
@@ -1412,7 +1412,7 @@ export function buildTransactionRecordsReportHtml({
     .metric-label {
       font-size: 7.5pt;
       font-weight: 700;
-      color: #7A131A;
+      color: #A77B16;
       text-transform: uppercase;
       letter-spacing: 0.4px;
     }
@@ -1428,9 +1428,9 @@ export function buildTransactionRecordsReportHtml({
       font-size: 10pt;
       font-weight: 800;
       text-transform: uppercase;
-      color: #7A131A;
+      color: #A77B16;
       letter-spacing: 0.5px;
-      border-bottom: 2px solid #7A131A;
+      border-bottom: 2px solid #A77B16;
       padding-bottom: 3px;
       margin-top: 14px;
       margin-bottom: 8px;
@@ -1450,8 +1450,8 @@ export function buildTransactionRecordsReportHtml({
       display: table-header-group;
     }
     .standard-table th {
-      background: #FFF5F5;
-      color: #7A131A;
+      background: #FBF4E3;
+      color: #A77B16;
       font-size: 7.5pt;
       font-weight: 700;
       text-transform: uppercase;
@@ -1530,7 +1530,7 @@ export function buildTransactionRecordsReportHtml({
   <table class="header-table">
     <tr>
       <td style="width: 55%; vertical-align: top;">
-        <img src="${COMPANY_LOGO_DATA_URL}" alt="Altera Interior Logo" class="company-logo" />
+        <img src="${COMPANY_LOGO_DATA_URL}" alt="ARU HOME SOLUTIONS Logo" class="company-logo" />
         <div class="company-name">${escapeHtml(company.name)}</div>
         <div class="company-details">
           ${escapeHtml(company.address)}<br />
@@ -1571,7 +1571,7 @@ export function buildTransactionRecordsReportHtml({
     </div>
     <div class="metric-card">
       <div class="metric-label">Refunded Amount</div>
-      <div class="metric-value" style="color: #7A131A;">${formatINR(summary?.refundedAmount !== undefined ? summary.refundedAmount : refundedAmount)}</div>
+      <div class="metric-value" style="color: #A77B16;">${formatINR(summary?.refundedAmount !== undefined ? summary.refundedAmount : refundedAmount)}</div>
     </div>
   </div>
 
@@ -1601,7 +1601,7 @@ export function buildTransactionRecordsReportHtml({
   <table class="signature-table">
     <tr>
       <td style="width: 60%; vertical-align: bottom; font-size: 8pt; color: #64748B;">
-        This document is an authentic financial audit record generated by Altera Interior CRM.<br />
+        This document is an authentic financial audit record generated by ARU HOME SOLUTIONS CRM.<br />
         All entries are logged with verified reference IDs and timestamp audits.
       </td>
       <td class="signature-box" style="width: 40%; text-align: right;">

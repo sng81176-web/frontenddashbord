@@ -31,7 +31,7 @@ export default function AdminSettingsPage() {
   const [localTableColumns, setLocalTableColumns] = useState([]);
   const [localSettings, setLocalSettings] = useState({
     companyName: 'Altera Design Studio',
-    themePrimaryColor: '#7A131A',
+    themePrimaryColor: '#A77B16',
     workingDaysPerMonth: 26,
     standardShiftHours: 8,
     emailAlerts: true,
@@ -502,9 +502,9 @@ export default function AdminSettingsPage() {
                   style={{
                     padding: '8px 16px',
                     borderRadius: 6,
-                    border: selectedFormKey === f.id ? '2px solid #7A131A' : '1px solid #CBD5E1',
+                    border: selectedFormKey === f.id ? '2px solid #A77B16' : '1px solid #CBD5E1',
                     background: selectedFormKey === f.id ? '#FCE8EB' : '#FFFFFF',
-                    color: selectedFormKey === f.id ? '#7A131A' : '#475569',
+                    color: selectedFormKey === f.id ? '#A77B16' : '#475569',
                     fontWeight: 700,
                     fontSize: 13,
                     cursor: 'pointer',
@@ -604,9 +604,9 @@ export default function AdminSettingsPage() {
                   style={{
                     padding: '8px 16px',
                     borderRadius: 6,
-                    border: selectedTableKey === t.id ? '2px solid #7A131A' : '1px solid #CBD5E1',
+                    border: selectedTableKey === t.id ? '2px solid #A77B16' : '1px solid #CBD5E1',
                     background: selectedTableKey === t.id ? '#FCE8EB' : '#FFFFFF',
-                    color: selectedTableKey === t.id ? '#7A131A' : '#475569',
+                    color: selectedTableKey === t.id ? '#A77B16' : '#475569',
                     fontWeight: 700,
                     fontSize: 13,
                     cursor: 'pointer',
@@ -686,13 +686,13 @@ export default function AdminSettingsPage() {
                   <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
                     <input
                       type="color"
-                      value={localSettings.themePrimaryColor || '#7A131A'}
+                      value={localSettings.themePrimaryColor || '#A77B16'}
                       onChange={(e) => setLocalSettings({ ...localSettings, themePrimaryColor: e.target.value })}
                       style={{ width: 44, height: 38, border: 'none', cursor: 'pointer' }}
                     />
                     <input
                       type="text"
-                      value={localSettings.themePrimaryColor || '#7A131A'}
+                      value={localSettings.themePrimaryColor || '#A77B16'}
                       onChange={(e) => setLocalSettings({ ...localSettings, themePrimaryColor: e.target.value })}
                       style={{ ...styles.input, flex: 1 }}
                     />
@@ -794,7 +794,7 @@ export default function AdminSettingsPage() {
               <div style={styles.monitorStat}>
                 <span style={{ fontSize: 12, color: '#64748B', fontWeight: 600 }}>SYNCHRONIZED CLIENTS</span>
                 <span style={{ fontSize: 18, fontWeight: 800, color: '#0F172A' }}>Super Admin, Admin, Users, Mobile</span>
-                <span style={{ fontSize: 11, color: '#94A3B8' }}>Single source of truth in MongoDB</span>
+                <span style={{ fontSize: 11, color: '#94A3B8' }}>Single source of truth in PostgreSQL (Supabase)</span>
               </div>
             </div>
 
@@ -863,7 +863,7 @@ export default function AdminSettingsPage() {
                       }}
                     >
                       <div>
-                        <span style={{ fontWeight: 700, color: '#7A131A', marginRight: 8 }}>
+                        <span style={{ fontWeight: 700, color: '#A77B16', marginRight: 8 }}>
                           [{item.type.toUpperCase()}]
                         </span>
                         <span style={{ color: '#334155' }}>Configuration broadcast version v{item.version}</span>
@@ -1142,9 +1142,9 @@ const styles = {
     transition: 'all 0.15s ease',
   },
   tabBtnActive: {
-    background: '#7A131A',
+    background: '#A77B16',
     color: '#FFFFFF',
-    border: '1px solid #7A131A',
+    border: '1px solid #A77B16',
     boxShadow: '0 2px 4px rgba(122, 19, 26, 0.2)',
   },
   card: {
@@ -1210,7 +1210,7 @@ const styles = {
     fontFamily: 'monospace',
   },
   roleTag: {
-    background: '#EFF6FF',
+    background: '#FBF4E3',
     color: '#1D4ED8',
     padding: '2px 6px',
     borderRadius: 4,
@@ -1279,7 +1279,7 @@ const styles = {
     cursor: 'pointer',
   },
   primaryBtn: {
-    background: '#7A131A',
+    background: '#A77B16',
     color: '#FFFFFF',
     border: 'none',
     padding: '10px 20px',
@@ -1291,8 +1291,8 @@ const styles = {
   },
   secondaryBtn: {
     background: '#FFFFFF',
-    color: '#7A131A',
-    border: '1px solid #7A131A',
+    color: '#A77B16',
+    border: '1px solid #A77B16',
     padding: '9px 16px',
     borderRadius: 8,
     fontWeight: 700,

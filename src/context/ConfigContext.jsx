@@ -43,6 +43,16 @@ export function ConfigProvider({ children }) {
 
   // Initialize and connect Socket.IO
   useEffect(() => {
+    const isDevPreview =
+      import.meta.env.DEV &&
+      (localStorage.getItem('ems_admin_token') === 'dev-preview-token' ||
+        localStorage.getItem('ems_super_token') === 'dev-preview-token');
+
+    if (isDevPreview) {
+      setLoading(false);
+      return;
+    }
+
     fetchConfig();
 
     let socket;
@@ -51,8 +61,8 @@ export function ConfigProvider({ children }) {
         transports: ['polling', 'websocket'],
         upgrade: true,
         reconnection: true,
-        reconnectionDelay: 1000,
-        reconnectionAttempts: 20,
+        reconnectionDelay: 2000,
+        reconnectionAttempts: 2,
       });
 
       socket.on('connect', () => {

@@ -330,7 +330,7 @@ export default function ForgotPasswordPage() {
                     background: done
                       ? "#10B981"
                       : active
-                        ? "#9F0B22"
+                        ? "#A77B16"
                         : "#E2E8F0",
                     color: done || active ? "#fff" : "#94A3B8",
                   }}
@@ -340,7 +340,7 @@ export default function ForgotPasswordPage() {
                 <span
                   style={{
                     ...S.stepLabel,
-                    color: active ? "#9F0B22" : done ? "#10B981" : "#94A3B8",
+                    color: active ? "#A77B16" : done ? "#10B981" : "#94A3B8",
                   }}
                 >
                   {label}
@@ -427,7 +427,7 @@ export default function ForgotPasswordPage() {
                   disabled={cooldown > 0 || loading}
                   style={{
                     ...S.linkBtn,
-                    color: cooldown > 0 ? "#94A3B8" : "#9F0B22",
+                    color: cooldown > 0 ? "#94A3B8" : "#A77B16",
                     cursor: cooldown > 0 ? "default" : "pointer",
                   }}
                 >
@@ -633,7 +633,7 @@ const S = {
     width: 56,
     height: 56,
     borderRadius: 14,
-    background: "linear-gradient(135deg, #9F0B22 0%, #C8102E 100%)",
+    background: "linear-gradient(135deg, #A77B16 0%, #C49A32 100%)",
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
@@ -774,7 +774,7 @@ const S = {
   btn: {
     padding: "12px",
     borderRadius: 8,
-    background: "linear-gradient(135deg, #9F0B22 0%, #C8102E 100%)",
+    background: "linear-gradient(135deg, #A77B16 0%, #C49A32 100%)",
     color: "#FFFFFF",
     border: "none",
     fontSize: 14,
@@ -800,5 +800,5 @@ const S = {
     fontSize: 13,
     color: "#64748B",
   },
-  link: { color: "#9F0B22", textDecoration: "none", fontWeight: 600 },
+  link: { color: "#A77B16", textDecoration: "none", fontWeight: 600 },
 };

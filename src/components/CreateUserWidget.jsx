@@ -26,7 +26,6 @@ export default function CreateUserWidget() {
         dashboard: { view: true },
         employees: { view: true, create: true, edit: true, delete: true },
         attendance: { view: true, create: true, edit: true, export: true },
-        tracking: { view: true, export: true },
         payroll: { view: true, create: true, edit: true, export: true },
         tasks: { view: true, create: true, edit: true, delete: true, assign: true },
         crm: { view: true, create: true, edit: true, delete: true, export: true },

@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import AdminLayout from '../layouts/AdminLayout';
+import AdminAppLayout from '../admin/layouts/AdminAppLayout';
 import api from '../services/api';
 
 const INITIAL = {
@@ -11,6 +12,10 @@ const INITIAL = {
 
 export default function AddEmployeePage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const isAdminPortal = location.pathname.startsWith('/admin');
+  const ResolvedLayout = isAdminPortal ? AdminAppLayout : AdminLayout;
+  const backPath = isAdminPortal ? '/admin/employees' : '/super-admin/employees';
   const [form, setForm]       = useState(INITIAL);
   const [errors, setErrors]   = useState({});
   const [loading, setLoading] = useState(false);
@@ -23,7 +28,7 @@ export default function AddEmployeePage() {
     if (!form.email.trim())    errs.email    = 'Email is required';
     else if (!/\S+@\S+\.\S+/.test(form.email)) errs.email = 'Invalid email address';
     if (!form.password)        errs.password = 'Password is required';
-    else if (form.password.length < 12) errs.password = 'Password must be at least 12 characters';
+    else if (form.password.length < 6) errs.password = 'Password must be at least 6 characters';
     return errs;
   };
 
@@ -56,7 +61,7 @@ export default function AddEmployeePage() {
       };
       await api.post('/employees', payload);
       setSuccess('Employee added successfully!');
-      setTimeout(() => navigate('/employees'), 1500);
+      setTimeout(() => navigate(backPath), 1200);
     } catch (err) {
       setApiError(err.response?.data?.message || 'Failed to add employee. Please try again.');
     } finally {
@@ -65,13 +70,13 @@ export default function AddEmployeePage() {
   };
 
   return (
-    <AdminLayout title="Add Employee">
+    <ResolvedLayout title="Add Employee">
       <div className="page-header">
         <div>
           <h2 className="page-title">Add New Employee</h2>
           <p className="page-subtitle">Fill in the details to create a new employee account</p>
         </div>
-        <button className="btn btn-secondary" onClick={() => navigate('/employees')}>
+        <button className="btn btn-secondary" onClick={() => navigate(backPath)}>
           ← Back
         </button>
       </div>
@@ -145,7 +150,7 @@ export default function AddEmployeePage() {
           </form>
         </div>
       </div>
-    </AdminLayout>
+    </ResolvedLayout>
   );
 }
 

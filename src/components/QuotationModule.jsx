@@ -2029,10 +2029,10 @@ export default function QuotationModule({
     setEmailRecipient(q.client?.email || "");
     setEmailCc("");
     setEmailSubject(
-      `[Altera Interior] Quotation Proposal ${q.quotationNumber} - ${q.projectTitle}`,
+      `[ARU HOME SOLUTIONS] Quotation Proposal ${q.quotationNumber} - ${q.projectTitle}`,
     );
     setEmailMessage(
-      `Dear ${q.client?.name || "Client"},\n\nPlease find attached the official interior quotation proposal for ${q.projectTitle || "your project"}.\n\nEstimated Grand Total: ${formatINR(q.pricing?.grandTotal || q.grandTotal)}.\n\nLooking forward to working with you!\n\nWarm regards,\nAltera Interior Team`,
+      `Dear ${q.client?.name || "Client"},\n\nPlease find attached the official interior quotation proposal for ${q.projectTitle || "your project"}.\n\nEstimated Grand Total: ${formatINR(q.pricing?.grandTotal || q.grandTotal)}.\n\nLooking forward to working with you!\n\nWarm regards,\nARU HOME SOLUTIONS Team`,
     );
     setShowEmailModal(true);
   };
@@ -2679,7 +2679,7 @@ export default function QuotationModule({
               >
                 {editingQuotationId
                   ? "Revise Interior Quotation"
-                  : "Create Interior Quotation Proposal"}
+                  : "ARU HOME SOLUTIONS  Quotation Proposal"}
               </h3>
               <button
                 onClick={() => {
@@ -2996,7 +2996,7 @@ export default function QuotationModule({
                       }}
                     >
                       2. Select Item Name for{" "}
-                      <span style={{ color: "#7A131A" }}>{selectedRoom}</span>:
+                      <span style={{ color: "#A77B16" }}>{selectedRoom}</span>:
                     </label>
                     <div
                       style={{
@@ -3093,7 +3093,7 @@ export default function QuotationModule({
                       }}
                     >
                       Configure Details for{" "}
-                      <span style={{ color: "#7A131A" }}>
+                      <span style={{ color: "#A77B16" }}>
                         {itemName || selectedRoom}
                       </span>
                     </h4>
@@ -4011,7 +4011,7 @@ export default function QuotationModule({
                                 fontWeight: 600,
                                 cursor: "pointer",
                                 backgroundColor: isActive
-                                  ? "#7A131A"
+                                  ? "#A77B16"
                                   : "#E2E8F0",
                                 color: isActive ? "#ffffff" : "#475569",
                                 whiteSpace: "nowrap",
@@ -4126,7 +4126,7 @@ export default function QuotationModule({
                                 fontWeight: 600,
                                 cursor: "pointer",
                                 backgroundColor: isActive
-                                  ? "#7A131A"
+                                  ? "#A77B16"
                                   : "#E2E8F0",
                                 color: isActive ? "#ffffff" : "#475569",
                                 whiteSpace: "nowrap",
@@ -4260,8 +4260,8 @@ export default function QuotationModule({
                               gap: "6px",
                               padding: "6px 10px",
                               backgroundColor: "#ffffff",
-                              color: "#7A131A",
-                              border: "1px solid #7A131A",
+                              color: "#A77B16",
+                              border: "1px solid #A77B16",
                               borderRadius: "6px",
                               fontSize: "12px",
                               fontWeight: 600,
@@ -4281,7 +4281,7 @@ export default function QuotationModule({
                           style={{
                             fontSize: 14,
                             fontWeight: 800,
-                            color: "#7A131A",
+                            color: "#A77B16",
                             whiteSpace: "nowrap",
                           }}
                         >
@@ -4344,9 +4344,9 @@ export default function QuotationModule({
                                 style={{
                                   fontSize: 11,
                                   fontWeight: 600,
-                                  color: "#7A131A",
+                                  color: "#A77B16",
                                   backgroundColor: "#ffffff",
-                                  border: "1px solid #7A131A",
+                                  border: "1px solid #A77B16",
                                   borderRadius: 4,
                                   padding: "3px 8px",
                                   cursor: "pointer",
@@ -4460,9 +4460,9 @@ export default function QuotationModule({
                                 width: 62,
                                 height: 62,
                                 borderRadius: 6,
-                                border: "1px dashed #7A131A",
+                                border: "1px dashed #A77B16",
                                 backgroundColor: "#fff5f5",
-                                color: "#7A131A",
+                                color: "#A77B16",
                                 display: "flex",
                                 flexDirection: "column",
                                 alignItems: "center",
@@ -4752,7 +4752,7 @@ export default function QuotationModule({
                                     style={{
                                       border: "none",
                                       background: "none",
-                                      color: "#7A131A",
+                                      color: "#A77B16",
                                       cursor: "pointer",
                                       marginRight: 8,
                                       fontWeight: 600,
@@ -4897,7 +4897,7 @@ export default function QuotationModule({
                         onChange={(e) => setTransportCharges(e.target.value)}
                         style={{
                           ...styles.formInput,
-                          borderColor: "#7A131A",
+                          borderColor: "#A77B16",
                           fontWeight: 700,
                         }}
                         placeholder="e.g. 5000"
@@ -5080,9 +5080,9 @@ export default function QuotationModule({
                         style={{
                           marginTop: 10,
                           fontSize: 12,
-                          color: "#7A131A",
+                          color: "#A77B16",
                           fontWeight: 600,
-                          background: "#eff6ff",
+                          background: "#FBF4E3",
                           padding: "8px 12px",
                           borderRadius: 6,
                           border: "1px solid #bfdbfe",
@@ -5096,7 +5096,7 @@ export default function QuotationModule({
                         style={{
                           marginTop: 10,
                           fontSize: 12,
-                          color: "#7A131A",
+                          color: "#A77B16",
                           fontWeight: 600,
                           background: "#ecfdf5",
                           padding: "8px 12px",
@@ -5156,7 +5156,7 @@ export default function QuotationModule({
                       </div>
                       <div>
                         Discount:{" "}
-                        <strong style={{ color: "#7A131A" }}>
+                        <strong style={{ color: "#A77B16" }}>
                           -{formatINR(liveCalc.discountAmt)}
                         </strong>
                       </div>
@@ -5236,7 +5236,7 @@ export default function QuotationModule({
                         fontSize: 12,
                         fontWeight: 700,
                         color: liveCalc.isMilestoneValid
-                          ? "#7A131A"
+                          ? "#A77B16"
                           : "#dc2626",
                       }}
                     >
@@ -5926,7 +5926,7 @@ export default function QuotationModule({
                                 target="_blank"
                                 rel="noreferrer"
                                 style={{
-                                  color: "#7A131A",
+                                  color: "#A77B16",
                                   fontWeight: 700,
                                   textDecoration: "none",
                                 }}
@@ -5963,7 +5963,7 @@ export default function QuotationModule({
                     style={{
                       fontSize: 11,
                       fontWeight: 700,
-                      color: "#7a131a",
+                      color: "#A77B16",
                       textTransform: "uppercase",
                     }}
                   >
@@ -6019,7 +6019,7 @@ export default function QuotationModule({
                       )}
                     </strong>
                   </div>
-                  <div style={{ color: "#7A131A" }}>
+                  <div style={{ color: "#A77B16" }}>
                     Paid:{" "}
                     <strong>
                       {formatINR(
@@ -6046,8 +6046,8 @@ export default function QuotationModule({
                     width: "100%",
                     fontSize: 12,
                     fontWeight: 700,
-                    background: "#7a131a",
-                    borderColor: "#7a131a",
+                    background: "#A77B16",
+                    borderColor: "#A77B16",
                     padding: "6px 12px",
                   }}
                   onClick={() => {
@@ -6079,7 +6079,7 @@ export default function QuotationModule({
                         style={{
                           fontSize: 11,
                           fontWeight: 700,
-                          color: "#7a131a",
+                          color: "#A77B16",
                           marginBottom: 4,
                         }}
                       >
@@ -6111,7 +6111,7 @@ export default function QuotationModule({
                                   tx.referenceId ||
                                   `TXN-${idx + 1}`}
                               </span>
-                              <span style={{ color: "#7A131A" }}>
+                              <span style={{ color: "#A77B16" }}>
                                 {formatINR(tx.amount)}
                               </span>
                             </div>
@@ -6681,7 +6681,7 @@ export default function QuotationModule({
                 <button
                   type="submit"
                   className="btn btn-primary"
-                  style={{ background: "#7A131A", borderColor: "#7A131A" }}
+                  style={{ background: "#A77B16", borderColor: "#A77B16" }}
                   disabled={isActionLoading}
                 >
                   {isActionLoading ? "Saving..." : "✓ Save & Sync Transaction"}
@@ -6824,8 +6824,8 @@ export default function QuotationModule({
                           fontWeight: 600,
                           cursor: "pointer",
                           border: "1px solid",
-                          borderColor: isActive ? "#7A131A" : "#cbd5e1",
-                          backgroundColor: isActive ? "#7A131A" : "#f8fafc",
+                          borderColor: isActive ? "#A77B16" : "#cbd5e1",
+                          backgroundColor: isActive ? "#A77B16" : "#f8fafc",
                           color: isActive ? "#ffffff" : "#475569",
                           transition: "all 0.15s ease",
                         }}
@@ -6847,12 +6847,12 @@ export default function QuotationModule({
                     fontWeight: 700,
                     cursor: "pointer",
                     border: showAddCustomModalItem
-                      ? "1px solid #7A131A"
-                      : "1px dashed #7A131A",
+                      ? "1px solid #A77B16"
+                      : "1px dashed #A77B16",
                     backgroundColor: showAddCustomModalItem
-                      ? "#7A131A"
+                      ? "#A77B16"
                       : "#fff5f5",
-                    color: showAddCustomModalItem ? "#ffffff" : "#7A131A",
+                    color: showAddCustomModalItem ? "#ffffff" : "#A77B16",
                     display: "inline-flex",
                     alignItems: "center",
                     gap: 4,
@@ -6869,7 +6869,7 @@ export default function QuotationModule({
                     style={{
                       fontSize: 11,
                       fontWeight: 700,
-                      color: "#7A131A",
+                      color: "#A77B16",
                       backgroundColor: "#fee2e2",
                       padding: "4px 8px",
                       borderRadius: 12,
@@ -6903,7 +6903,7 @@ export default function QuotationModule({
                   }}
                 >
                   <div
-                    style={{ fontSize: 13, fontWeight: 700, color: "#7A131A" }}
+                    style={{ fontSize: 13, fontWeight: 700, color: "#A77B16" }}
                   >
                     ➕ Add More Hardware Accessory to Catalog
                   </div>
@@ -7008,7 +7008,7 @@ export default function QuotationModule({
                         padding: "6px 14px",
                         fontSize: 12,
                         fontWeight: 700,
-                        backgroundColor: "#7A131A",
+                        backgroundColor: "#A77B16",
                         color: "#ffffff",
                         border: "none",
                         borderRadius: 6,
@@ -7030,7 +7030,7 @@ export default function QuotationModule({
                   style={{
                     fontSize: 11,
                     fontWeight: 700,
-                    color: "#7A131A",
+                    color: "#A77B16",
                     whiteSpace: "nowrap",
                     flexShrink: 0,
                   }}
@@ -7046,7 +7046,7 @@ export default function QuotationModule({
                         display: "inline-flex",
                         alignItems: "center",
                         backgroundColor: "#ffffff",
-                        border: "1px solid #7A131A",
+                        border: "1px solid #A77B16",
                         borderRadius: 6,
                         padding: "2px 6px 2px 2px",
                         gap: 6,
@@ -7136,7 +7136,7 @@ export default function QuotationModule({
                   className="acc-gallery-add-card"
                   onClick={() => setShowAddCustomModalItem(true)}
                   style={{
-                    border: "2px dashed #7A131A",
+                    border: "2px dashed #A77B16",
                     backgroundColor: "#fffafa",
                     cursor: "pointer",
                     display: "flex",
@@ -7163,7 +7163,7 @@ export default function QuotationModule({
                       height: 44,
                       borderRadius: "50%",
                       backgroundColor: "#fee2e2",
-                      color: "#7A131A",
+                      color: "#A77B16",
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
@@ -7175,7 +7175,7 @@ export default function QuotationModule({
                     ➕
                   </div>
                   <div
-                    style={{ fontSize: 13, fontWeight: 700, color: "#7A131A" }}
+                    style={{ fontSize: 13, fontWeight: 700, color: "#A77B16" }}
                   >
                     + Add More
                   </div>
@@ -7210,7 +7210,7 @@ export default function QuotationModule({
                       style={{
                         position: "relative",
                         border: isSelected
-                          ? "2px solid #7A131A"
+                          ? "2px solid #A77B16"
                           : "1px solid #e2e8f0",
                         backgroundColor: isSelected ? "#fff5f5" : "#ffffff",
                         cursor: "pointer",
@@ -7272,10 +7272,10 @@ export default function QuotationModule({
                           height: 22,
                           borderRadius: "50%",
                           backgroundColor: isSelected
-                            ? "#7A131A"
+                            ? "#A77B16"
                             : "rgba(255,255,255,0.9)",
                           border: isSelected
-                            ? "2px solid #7A131A"
+                            ? "2px solid #A77B16"
                             : "2px solid #cbd5e1",
                           color: "#ffffff",
                           display: "flex",
@@ -7323,7 +7323,7 @@ export default function QuotationModule({
                             style={{
                               fontSize: 12,
                               fontWeight: 700,
-                              color: isSelected ? "#7A131A" : "#1e293b",
+                              color: isSelected ? "#A77B16" : "#1e293b",
                               lineHeight: 1.3,
                               marginBottom: 2,
                             }}
@@ -7431,9 +7431,9 @@ export default function QuotationModule({
                           fontSize: 12,
                           fontWeight: 600,
                           borderRadius: 6,
-                          border: "1px solid #7A131A",
+                          border: "1px solid #A77B16",
                           backgroundColor: "#ffffff",
-                          color: "#7A131A",
+                          color: "#A77B16",
                           cursor: "pointer",
                         }}
                         title="Add each selected accessory as a separate row in the quotation"
@@ -7451,7 +7451,7 @@ export default function QuotationModule({
                         fontWeight: 700,
                         borderRadius: 6,
                         border: "none",
-                        backgroundColor: "#7A131A",
+                        backgroundColor: "#A77B16",
                         color: "#ffffff",
                         cursor: "pointer",
                         whiteSpace: "nowrap",
@@ -7624,8 +7624,8 @@ const styles = {
   },
   wizardTabActive: {
     padding: "6px 12px",
-    background: "#7a131a",
-    border: "1px solid #7a131a",
+    background: "#A77B16",
+    border: "1px solid #A77B16",
     borderRadius: 6,
     fontSize: 12,
     fontWeight: 700,
@@ -7645,8 +7645,8 @@ const styles = {
   },
   roomBtnActive: {
     padding: "4px 10px",
-    background: "#7a131a",
-    border: "1px solid #7a131a",
+    background: "#A77B16",
+    border: "1px solid #A77B16",
     borderRadius: 14,
     fontSize: 11,
     fontWeight: 700,
@@ -7666,8 +7666,8 @@ const styles = {
   },
   subItemBtnActive: {
     padding: "5px 12px",
-    background: "#7a131a",
-    border: "1px solid #7a131a",
+    background: "#A77B16",
+    border: "1px solid #A77B16",
     borderRadius: 6,
     fontSize: 11,
     fontWeight: 700,
@@ -7678,11 +7678,11 @@ const styles = {
   subItemAddMoreBtn: {
     padding: "5px 12px",
     background: "#fff5f5",
-    border: "1px dashed #7a131a",
+    border: "1px dashed #A77B16",
     borderRadius: 6,
     fontSize: 11,
     fontWeight: 700,
-    color: "#7a131a",
+    color: "#A77B16",
     cursor: "pointer",
   },
   modalBackdrop: {

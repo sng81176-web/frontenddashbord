@@ -98,7 +98,7 @@ export default function StaffLayout({ children, title = 'Employee Workspace' }) 
           <div style={s.logoBadge}>
             <img
               src="/company-logo.png"
-              alt="Altera Interior"
+              alt="ARU Home Solutions"
               style={s.logoImg}
               onError={(e) => {
                 e.target.style.display = 'none';
@@ -106,7 +106,7 @@ export default function StaffLayout({ children, title = 'Employee Workspace' }) 
             />
           </div>
           <div>
-            <div style={s.brandTitle}>Altera Interior</div>
+            <div style={s.brandTitle}>ARU Home Solutions</div>
             <div style={s.brandSub}>EMPLOYEE WORKSPACE</div>
           </div>
         </div>
@@ -158,7 +158,7 @@ export default function StaffLayout({ children, title = 'Employee Workspace' }) 
             )}
             <div>
               <div style={s.breadcrumb}>
-                Altera Interior • {isManager ? 'Manager Portal' : 'Employee Portal'}
+                ARU Home Solutions • {isManager ? 'Manager Portal' : 'Employee Portal'}
               </div>
               <h1 style={s.title}>{title}</h1>
             </div>
@@ -240,7 +240,7 @@ const s = {
     fontWeight: 500,
   },
   navLinkActive: {
-    background: 'linear-gradient(135deg, #9F0B22 0%, #C8102E 100%)',
+    background: 'linear-gradient(135deg, #A77B16 0%, #C49A32 100%)',
     color: '#FFFFFF',
     fontWeight: 600,
   },
@@ -256,7 +256,7 @@ const s = {
     width: 36,
     height: 36,
     borderRadius: '50%',
-    background: '#9F0B22',
+    background: '#A77B16',
     color: '#FFFFFF',
     display: 'flex',
     alignItems: 'center',

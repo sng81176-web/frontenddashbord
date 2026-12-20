@@ -1157,7 +1157,7 @@ export default function TransactionHistoryPage({
               disabled={isExportingPdf}
               style={{
                 padding: "8px 16px",
-                background: "#7A131A",
+                background: "#A77B16",
                 border: "none",
                 borderRadius: 6,
                 fontSize: 13,
@@ -1190,7 +1190,7 @@ export default function TransactionHistoryPage({
               onClick={() => setShowCreateModal(true)}
               style={{
                 padding: "8px 16px",
-                background: "#C8102E",
+                background: "#C49A32",
                 border: "none",
                 borderRadius: 6,
                 fontSize: 13,
@@ -1420,7 +1420,7 @@ export default function TransactionHistoryPage({
                 style={{
                   fontSize: 20,
                   fontWeight: 800,
-                  color: "#C8102E",
+                  color: "#C49A32",
                   marginTop: 4,
                 }}
               >
@@ -1678,7 +1678,7 @@ export default function TransactionHistoryPage({
             style={{
               background: "#FFFDFD",
               border: "1px solid #FECDD3",
-              borderLeft: "4px solid #7A131A",
+              borderLeft: "4px solid #A77B16",
               borderRadius: 8,
               padding: "12px 16px",
               marginBottom: 14,
@@ -1694,7 +1694,7 @@ export default function TransactionHistoryPage({
                 style={{
                   fontSize: 11,
                   fontWeight: 700,
-                  color: "#7A131A",
+                  color: "#A77B16",
                   textTransform: "uppercase",
                 }}
               >
@@ -1733,7 +1733,7 @@ export default function TransactionHistoryPage({
                   Total Amount
                 </div>
                 <div
-                  style={{ fontSize: 17, fontWeight: 800, color: "#7A131A" }}
+                  style={{ fontSize: 17, fontWeight: 800, color: "#A77B16" }}
                 >
                   {formatINR(employeeStats.totalAmount)}
                 </div>
@@ -1814,9 +1814,9 @@ export default function TransactionHistoryPage({
                   padding: "8px 14px",
                   borderRadius: 8,
                   border: active
-                    ? "1px solid #7A131A"
+                    ? "1px solid #A77B16"
                     : "1px solid transparent",
-                  background: active ? "#7A131A" : "transparent",
+                  background: active ? "#A77B16" : "transparent",
                   color: active ? "#ffffff" : "#334155",
                   fontWeight: 700,
                   fontSize: 13,
@@ -2005,7 +2005,7 @@ export default function TransactionHistoryPage({
                                   background: "none",
                                   border: "none",
                                   padding: 0,
-                                  color: "#7A131A",
+                                  color: "#A77B16",
                                   fontWeight: 700,
                                   cursor: "pointer",
                                   textDecoration: "underline",
@@ -2177,7 +2177,7 @@ export default function TransactionHistoryPage({
                                   <div
                                     style={{
                                       fontWeight: 800,
-                                      color: "#7A131A",
+                                      color: "#A77B16",
                                       fontSize: 12.5,
                                     }}
                                   >
@@ -2217,7 +2217,7 @@ export default function TransactionHistoryPage({
                                 title="View Details"
                                 style={{
                                   padding: "4px 8px",
-                                  background: "#eff6ff",
+                                  background: "#FBF4E3",
                                   border: "1px solid #bfdbfe",
                                   color: "#1d4ed8",
                                   borderRadius: 4,
@@ -2416,9 +2416,9 @@ export default function TransactionHistoryPage({
                               borderRadius: 4,
                               border:
                                 p === page
-                                  ? "1px solid #7A131A"
+                                  ? "1px solid #A77B16"
                                   : "1px solid #cbd5e1",
-                              background: p === page ? "#7A131A" : "#ffffff",
+                              background: p === page ? "#A77B16" : "#ffffff",
                               color: p === page ? "#ffffff" : "#0f172a",
                               fontWeight: 700,
                               cursor: "pointer",
@@ -2747,7 +2747,7 @@ export default function TransactionHistoryPage({
                             style={{
                               padding: "10px 14px",
                               textAlign: "right",
-                              color: "#0284c7",
+                              color: "#C49A32",
                               fontWeight: 600,
                             }}
                           >
@@ -2844,7 +2844,7 @@ export default function TransactionHistoryPage({
                         style={{
                           padding: "10px 14px",
                           textAlign: "right",
-                          color: "#0284c7",
+                          color: "#C49A32",
                         }}
                       >
                         {formatINR(employeeGrandTotals.salaryPaid)}
@@ -4016,7 +4016,7 @@ export default function TransactionHistoryPage({
                       style={{
                         padding: 10,
                         borderRadius: 8,
-                        background: "#eff6ff",
+                        background: "#FBF4E3",
                         border: "1px solid #bfdbfe",
                       }}
                     >
@@ -4390,7 +4390,7 @@ export default function TransactionHistoryPage({
                     </div>
                     <div>
                       <span style={{ color: "#64748b" }}>Amount:</span>{" "}
-                      <strong style={{ fontSize: 14, color: "#7A131A" }}>
+                      <strong style={{ fontSize: 14, color: "#A77B16" }}>
                         {formatINR(selectedTransaction.amount)}
                       </strong>
                     </div>
@@ -4675,8 +4675,8 @@ export default function TransactionHistoryPage({
                               : isCompleted
                                 ? "#10b981"
                                 : isCreated
-                                  ? "#7A131A"
-                                  : "#3b82f6";
+                                  ? "#A77B16"
+                                  : "#C49A32";
 
                             const statusBadgeBg = isRefunded
                               ? "#fef2f2"
@@ -4784,7 +4784,7 @@ export default function TransactionHistoryPage({
                                       gap: 6,
                                     }}
                                   >
-                                    <span style={{ color: "#7A131A" }}>💬</span>
+                                    <span style={{ color: "#A77B16" }}>💬</span>
                                     <span>{item.reason}</span>
                                   </div>
                                 )}
@@ -5325,7 +5325,7 @@ export default function TransactionHistoryPage({
                     disabled={isSubmitting}
                     style={{
                       padding: "8px 16px",
-                      background: "#C8102E",
+                      background: "#C49A32",
                       color: "#fff",
                       border: "none",
                       borderRadius: 6,
@@ -6973,7 +6973,7 @@ export default function TransactionHistoryPage({
                   }}
                 >
                   <span style={{ color: "#64748b" }}>Amount:</span>
-                  <strong style={{ color: "#7A131A" }}>
+                  <strong style={{ color: "#A77B16" }}>
                     {formatINR(deletingTx.amount)}
                   </strong>
                 </div>

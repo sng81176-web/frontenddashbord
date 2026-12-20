@@ -5,7 +5,7 @@ export default function LoadingSpinner({ fullPage = false, size = 32 }) {
         width: size,
         height: size,
         border: `3px solid #E8E3DA`,
-        borderTopColor: '#9F0B22',
+        borderTopColor: '#A77B16',
         borderRadius: '50%',
         animation: 'spin 0.7s linear infinite',
       }}

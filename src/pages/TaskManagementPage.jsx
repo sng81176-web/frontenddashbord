@@ -472,8 +472,8 @@ export default function TaskManagementPage({ LayoutComponent = AdminLayout }) {
                       {attachCount > 0 ? (
                         <button
                           style={{
-                            background: '#eff6ff',
-                            color: '#7A131A',
+                            background: '#FBF4E3',
+                            color: '#A77B16',
                             border: '1px solid #bfdbfe',
                             borderRadius: 6,
                             padding: '4px 8px',

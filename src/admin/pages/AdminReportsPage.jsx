@@ -52,7 +52,6 @@ export default function AdminReportsPage() {
           <select value={reportType} onChange={(e) => setReportType(e.target.value)} style={styles.select}>
             <option value="attendance">Attendance & Timesheet Report</option>
             <option value="payroll">Payroll & Compensation Report</option>
-            <option value="tracking">Bike & Field Tracking Report</option>
             <option value="crm">CRM Lead Conversion Report</option>
             <option value="quotation">Quotations Summary Report</option>
             <option value="offer_letter">Offer Letters Report</option>
@@ -108,7 +107,7 @@ export default function AdminReportsPage() {
 const styles = {
   controlsBar: { display: 'flex', justifyContent: 'space-between', gap: 14, marginBottom: 20, flexWrap: 'wrap' },
   select: { padding: '9px 14px', borderRadius: 8, border: '1px solid #CBD5E1', fontSize: 13, background: '#FFFFFF', outline: 'none', fontWeight: 600 },
-  primaryBtn: { background: '#7A131A', color: '#FFFFFF', border: 'none', padding: '10px 18px', borderRadius: 8, fontWeight: 600, fontSize: 13, cursor: 'pointer' },
+  primaryBtn: { background: '#A77B16', color: '#FFFFFF', border: 'none', padding: '10px 18px', borderRadius: 8, fontWeight: 600, fontSize: 13, cursor: 'pointer' },
   tableCard: { background: '#FFFFFF', borderRadius: 12, border: '1px solid #E2E8F0', overflow: 'hidden' },
   table: { width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: 13 },
   thRow: { background: '#F8FAFC', borderBottom: '1px solid #E2E8F0' },

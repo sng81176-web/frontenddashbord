@@ -64,7 +64,7 @@ export function DeleteEmployeeModal({ employee, loading, onConfirm, onCancel }) 
           </div>
           <div>
             <div style={{ fontSize: 11, color: "#64748B", fontWeight: 600 }}>Employee ID</div>
-            <div style={{ fontWeight: 700, color: "#9F0B22" }}>{employee.employeeId || "—"}</div>
+            <div style={{ fontWeight: 700, color: "#A77B16" }}>{employee.employeeId || "—"}</div>
           </div>
           <div>
             <div style={{ fontSize: 11, color: "#64748B", fontWeight: 600 }}>Phone Number</div>

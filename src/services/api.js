@@ -1,11 +1,11 @@
 import axios from "axios";
 
 const API_URL =
-  import.meta.env.VITE_API_URL || "https://alterabackend.onrender.com/api";
+  import.meta.env.VITE_API_URL || "http://localhost:5001/api";
 
 export const SOCKET_URL = import.meta.env.VITE_API_URL
   ? import.meta.env.VITE_API_URL.replace("/api", "")
-  : "https://alterabackend.onrender.com";
+  : "http://localhost:5001";
 
 export const isAdminPortalPath = (pathname = "") =>
   pathname === "/admin" || pathname.startsWith("/admin/");
@@ -52,7 +52,9 @@ api.interceptors.request.use(
       const scope = getPortalScopeFromPath(pathname);
       let token = null;
       if (scope === "admin") {
-        token = localStorage.getItem("ems_admin_token");
+        token =
+          localStorage.getItem("ems_admin_token") ||
+          localStorage.getItem("ems_super_token");
       } else if (scope === "staff") {
         token = localStorage.getItem("ems_staff_token");
       } else {

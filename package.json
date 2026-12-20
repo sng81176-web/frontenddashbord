@@ -11,10 +11,12 @@
     "@vitejs/plugin-react": "^4.3.1",
     "axios": "^1.7.2",
     "html2pdf.js": "^0.14.0",
+    "lucide-react": "^1.94.0",
     "qrcode.react": "^4.2.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^6.24.0",
+    "recharts": "^3.11.3",
     "socket.io-client": "^4.8.3",
     "vite": "^5.3.1"
   },

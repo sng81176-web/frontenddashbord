@@ -344,8 +344,8 @@ export default function PayrollPage() {
         <title>Payslip_${emp.name}_${item.month}</title>
         <style>
           body { font-family: Arial, sans-serif; padding: 40px; color: #333; font-size: 13px; }
-          .header { border-bottom: 3px solid #7A131A; padding-bottom: 12px; margin-bottom: 20px; display: flex; justify-content: space-between; }
-          .title { font-size: 22px; font-weight: bold; color: #7A131A; }
+          .header { border-bottom: 3px solid #A77B16; padding-bottom: 12px; margin-bottom: 20px; display: flex; justify-content: space-between; }
+          .title { font-size: 22px; font-weight: bold; color: #A77B16; }
           .grid { display: flex; gap: 20px; margin-bottom: 20px; }
           .col { flex: 1; border: 1px solid #ddd; padding: 12px; border-radius: 6px; }
           table { width: 100%; border-collapse: collapse; margin-top: 8px; }
@@ -356,12 +356,12 @@ export default function PayrollPage() {
       <body>
         <div class="header">
           <div>
-            <div class="title">ALTERA INTERIOR</div>
+            <div class="title">ARU HOME SOLUTIONS</div>
             <div>The Modern Home Maker • Corporate Payroll</div>
           </div>
           <div style="text-align: right;">
             <h2>SALARY PAYSLIP</h2>
-            <div style="color: #7A131A; font-weight: bold;">Month: ${item.month}</div>
+            <div style="color: #A77B16; font-weight: bold;">Month: ${item.month}</div>
           </div>
         </div>
 
@@ -371,7 +371,7 @@ export default function PayrollPage() {
 
         <div class="grid">
           <div class="col">
-            <h3 style="color: #1e293b; border-bottom: 2px solid #7A131A; padding-bottom: 4px;">Earnings</h3>
+            <h3 style="color: #1e293b; border-bottom: 2px solid #A77B16; padding-bottom: 4px;">Earnings</h3>
             <table>
               <tr><td>Basic Salary</td><td style="text-align:right;">${formatSalary(earn.basic)}</td></tr>
               <tr><td>HRA</td><td style="text-align:right;">${formatSalary(earn.hra)}</td></tr>
@@ -382,7 +382,7 @@ export default function PayrollPage() {
           </div>
 
           <div class="col">
-            <h3 style="color: #1e293b; border-bottom: 2px solid #7A131A; padding-bottom: 4px;">Deductions</h3>
+            <h3 style="color: #1e293b; border-bottom: 2px solid #A77B16; padding-bottom: 4px;">Deductions</h3>
             <table>
               <tr><td>Unpaid Absence (${att.unpaidLeave || 0}d)</td><td style="text-align:right; color:#dc2626;">${formatSalary(ded.unpaidLeaveDeduction)}</td></tr>
               <tr><td>Half-Day Penalty (${att.halfDays || 0}d)</td><td style="text-align:right; color:#dc2626;">${formatSalary(ded.halfDayDeduction)}</td></tr>
@@ -417,8 +417,8 @@ export default function PayrollPage() {
             fontWeight: 700,
             fontSize: 13.5,
             cursor: 'pointer',
-            border: mainTab === 'payroll' ? '2px solid #C8102E' : '1px solid #CBD5E1',
-            background: mainTab === 'payroll' ? '#C8102E' : '#FFFFFF',
+            border: mainTab === 'payroll' ? '2px solid #C49A32' : '1px solid #CBD5E1',
+            background: mainTab === 'payroll' ? '#C49A32' : '#FFFFFF',
             color: mainTab === 'payroll' ? '#FFFFFF' : '#475569',
             boxShadow: mainTab === 'payroll' ? '0 4px 12px rgba(200,16,46,0.2)' : 'none',
             display: 'flex',
@@ -437,8 +437,8 @@ export default function PayrollPage() {
             fontWeight: 700,
             fontSize: 13.5,
             cursor: 'pointer',
-            border: mainTab === 'salary' ? '2px solid #C8102E' : '1px solid #CBD5E1',
-            background: mainTab === 'salary' ? '#C8102E' : '#FFFFFF',
+            border: mainTab === 'salary' ? '2px solid #C49A32' : '1px solid #CBD5E1',
+            background: mainTab === 'salary' ? '#C49A32' : '#FFFFFF',
             color: mainTab === 'salary' ? '#FFFFFF' : '#475569',
             boxShadow: mainTab === 'salary' ? '0 4px 12px rgba(200,16,46,0.2)' : 'none',
             display: 'flex',
@@ -654,7 +654,7 @@ export default function PayrollPage() {
                                 className="btn btn-sm btn-secondary"
                                 onClick={() => handleOpenEditPayroll(item)}
                                 title="Edit Payroll Record"
-                                style={{ color: '#0284C7', fontWeight: 700 }}
+                                style={{ color: '#C49A32', fontWeight: 700 }}
                               >
                                 ✏️ Edit
                               </button>
@@ -797,7 +797,7 @@ export default function PayrollPage() {
                                   className="btn btn-sm btn-secondary"
                                   onClick={() => handleOpenEditSalary(emp)}
                                   title="Edit Salary Structure"
-                                  style={{ color: '#0284C7', fontWeight: 700 }}
+                                  style={{ color: '#C49A32', fontWeight: 700 }}
                                 >
                                   ✏️ Edit
                                 </button>
@@ -882,7 +882,7 @@ export default function PayrollPage() {
 
             <div style={{ background: '#0f172a', color: '#fff', padding: '14px', borderRadius: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
               <span style={{ fontWeight: 600 }}>Net Take-Home Salary</span>
-              <span style={{ fontSize: '20px', fontWeight: 800, color: '#7A131A' }}>{formatSalary(selectedItem.netSalary)}</span>
+              <span style={{ fontSize: '20px', fontWeight: 800, color: '#A77B16' }}>{formatSalary(selectedItem.netSalary)}</span>
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>

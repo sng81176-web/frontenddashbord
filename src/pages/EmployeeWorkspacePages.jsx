@@ -216,7 +216,7 @@ export function EmployeeSalaryPage() {
               <div><small>Base Salary</small><div style={{ fontSize: 18, fontWeight: 700 }}>{formatInr(payroll.basicSalary || user?.salary)}</div></div>
               <div><small>Overtime</small><div style={{ fontSize: 18, fontWeight: 700 }}>{formatInr(payroll.overtimePayment)}</div></div>
               <div><small>Deductions</small><div style={{ fontSize: 18, fontWeight: 700 }}>{formatInr(payroll.totalDeductions)}</div></div>
-              <div><small>Net Payable</small><div style={{ fontSize: 18, fontWeight: 800, color: '#9F0B22' }}>{formatInr(payroll.netSalary)}</div></div>
+              <div><small>Net Payable</small><div style={{ fontSize: 18, fontWeight: 800, color: '#A77B16' }}>{formatInr(payroll.netSalary)}</div></div>
             </div>
           ) : (
             <p style={{ color: '#64748B' }}>

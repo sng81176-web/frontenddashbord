@@ -26,7 +26,7 @@ export default function AdminProtectedRoute({
             width: 40,
             height: 40,
             border: "4px solid #E2E8F0",
-            borderTopColor: "#7A131A",
+            borderTopColor: "#A77B16",
             borderRadius: "50%",
             animation: "spin 1s linear infinite",
           }}

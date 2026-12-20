@@ -424,6 +424,20 @@ export default function CRMPage() {
       if (!payload.assignedEmployee) {
         delete payload.assignedEmployee;
       }
+
+      const rawBudget = payload.estimatedBudget !== undefined ? payload.estimatedBudget : payload.budget;
+      if (rawBudget === "" || rawBudget === null || rawBudget === undefined || String(rawBudget).trim() === "") {
+        payload.budget = null;
+        payload.estimatedBudget = null;
+      } else {
+        const numericBudget = Number(String(rawBudget).trim());
+        if (!Number.isFinite(numericBudget) || numericBudget < 0) {
+          setAddLeadError("Please enter a valid numeric estimated budget.");
+          return;
+        }
+        payload.budget = numericBudget;
+        payload.estimatedBudget = numericBudget;
+      }
       if (newLeadFiles.length > 0) {
         const form = new FormData();
         form.append("data", JSON.stringify(payload));
@@ -632,7 +646,7 @@ export default function CRMPage() {
             <div style={styles.heroBadge}>
               <img
                 src="/company-logo.png"
-                alt="Altera Logo"
+                alt="ARU HOME SOLUTIONS Logo"
                 style={{
                   width: 18,
                   height: 18,
@@ -640,7 +654,7 @@ export default function CRMPage() {
                   objectFit: "contain",
                 }}
               />
-              <span>ALTERA INTERIOR DESIGN STUDIO • CRM</span>
+              <span>ARU HOME SOLUTIONS • CRM</span>
             </div>
             <h2 style={styles.heroTitle}>Executive CRM & Client Lifecycle</h2>
             <p style={styles.heroSub}>
@@ -852,7 +866,7 @@ export default function CRMPage() {
               alignItems: "center",
               flexWrap: "wrap",
               gap: 12,
-              borderLeft: "4px solid #7A131A",
+              borderLeft: "4px solid #A77B16",
             }}
           >
             <div>
@@ -860,7 +874,7 @@ export default function CRMPage() {
                 style={{
                   fontSize: 11,
                   fontWeight: 700,
-                  color: "#7A131A",
+                  color: "#A77B16",
                   textTransform: "uppercase",
                   letterSpacing: "0.05em",
                 }}
@@ -919,7 +933,7 @@ export default function CRMPage() {
                     Estimated Deal Value
                   </div>
                   <div
-                    style={{ fontSize: 18, fontWeight: 800, color: "#7A131A" }}
+                    style={{ fontSize: 18, fontWeight: 800, color: "#A77B16" }}
                   >
                     {formatCurrency(
                       leadStatusFilter === "All"
@@ -988,10 +1002,10 @@ export default function CRMPage() {
             }}
           >
             {[
-              { label: "Facebook Leads", value: leadCounts.facebook, color: "#1877F2", bg: "#EFF6FF" },
+              { label: "Facebook Leads", value: leadCounts.facebook, color: "#1877F2", bg: "#FBF4E3" },
               { label: "Instagram Leads", value: leadCounts.instagram, color: "#E1306C", bg: "#FDF2F8" },
               { label: "Today's Leads", value: leadCounts.today, color: "#0F766E", bg: "#F0FDFA" },
-              { label: "New Leads", value: leadCounts.newLeads, color: "#7A131A", bg: "#FEF2F2" },
+              { label: "New Leads", value: leadCounts.newLeads, color: "#A77B16", bg: "#FEF2F2" },
               { label: "Assigned Leads", value: leadCounts.assignedLeads, color: "#4338CA", bg: "#EEF2FF" },
               { label: "Converted Leads", value: leadCounts.convertedLeads, color: "#15803D", bg: "#F0FDF4" },
             ].map((kpi) => (
@@ -1580,7 +1594,7 @@ export default function CRMPage() {
                     borderLeft:
                       f.status === "Completed"
                         ? "4px solid #0D9488"
-                        : "4px solid #9F0B22",
+                        : "4px solid #A77B16",
                   }}
                 >
                   <div
@@ -1733,7 +1747,7 @@ export default function CRMPage() {
                           <div
                             style={{
                               fontSize: 12,
-                              color: "#9F0B22",
+                              color: "#A77B16",
                               fontWeight: 600,
                               marginTop: 2,
                             }}
@@ -1759,11 +1773,11 @@ export default function CRMPage() {
                               background:
                                 c.status === "Completed"
                                   ? "#ECFDF5"
-                                  : "#FDF2F4",
+                                  : "#FAF0D7",
                               color:
                                 c.status === "Completed"
                                   ? "#065F46"
-                                  : "#9F0B22",
+                                  : "#A77B16",
                               border:
                                 c.status === "Completed"
                                   ? "1px solid #A7F3D0"
@@ -1789,7 +1803,7 @@ export default function CRMPage() {
           <div style={styles.modalCard}>
             <div style={styles.modalHeader}>
               <div>
-                <span style={styles.modalSub}>ALTERA CRM</span>
+                <span style={styles.modalSub}>ARU HOME SOLUTIONS CRM</span>
                 <h3 style={styles.modalTitle}>Create New Interior Lead</h3>
               </div>
               <button
@@ -2066,7 +2080,7 @@ export default function CRMPage() {
                   />
                   {leadFilesSubmitting && (
                     <div
-                      style={{ fontSize: 12, color: "#9F0B22", marginTop: 6 }}
+                      style={{ fontSize: 12, color: "#A77B16", marginTop: 6 }}
                     >
                       Uploading to Google Drive (CRM Files)...
                     </div>
@@ -2205,7 +2219,7 @@ export default function CRMPage() {
                   <span
                     style={{
                       ...styles.leadSummaryVal,
-                      color: "#9F0B22",
+                      color: "#A77B16",
                       fontWeight: 700,
                     }}
                   >
@@ -2225,7 +2239,7 @@ export default function CRMPage() {
                   type="checkbox"
                   checked={convertWithProject}
                   onChange={(e) => setConvertWithProject(e.target.checked)}
-                  style={{ width: 16, height: 16, accentColor: "#9F0B22" }}
+                  style={{ width: 16, height: 16, accentColor: "#A77B16" }}
                 />
                 <span
                   style={{ fontSize: 13.5, fontWeight: 500, color: "#1A1A1E" }}
@@ -2499,7 +2513,7 @@ export default function CRMPage() {
                   }
                 >
                   <option value="Design Studio / Office">
-                    Altera Design Studio / Office
+                    ARU HOME SOLUTIONS Studio / Office
                   </option>
                   <option value="Client Site">Client Site / Apartment</option>
                   <option value="Virtual / Zoom Meeting">
@@ -2697,7 +2711,7 @@ export default function CRMPage() {
                 </h2>
                 <p style={{ margin: "4px 0 0", fontSize: 12.5, color: "#64748B" }}>
                   <strong>{remarksLead.leadNumber}</strong> • {remarksLead.name} ({remarksLead.phone}) • Stage:{" "}
-                  <span style={{ fontWeight: 700, color: "#7A131A" }}>{remarksLead.status}</span>
+                  <span style={{ fontWeight: 700, color: "#A77B16" }}>{remarksLead.status}</span>
                 </p>
               </div>
               <button
@@ -2830,8 +2844,8 @@ function getStatusBadgeStyle(status) {
     case "New Lead":
       return {
         ...base,
-        background: "#FDF2F4",
-        color: "#9F0B22",
+        background: "#FAF0D7",
+        color: "#A77B16",
         border: "1px solid #FECDD3",
       };
     case "Qualified":
@@ -2947,7 +2961,7 @@ const styles = {
     flexWrap: "wrap",
   },
   heroBtnPrimary: {
-    background: "linear-gradient(135deg, #9F0B22 0%, #C8102E 100%)",
+    background: "linear-gradient(135deg, #A77B16 0%, #C49A32 100%)",
     color: "#FFFFFF",
     border: "1px solid rgba(255, 255, 255, 0.2)",
     boxShadow: "0 4px 16px rgba(159, 11, 34, 0.4)",
@@ -3402,7 +3416,7 @@ const styles = {
   },
   stageProgressFill: {
     height: "100%",
-    background: "linear-gradient(90deg, #9F0B22 0%, #C8102E 100%)",
+    background: "linear-gradient(90deg, #A77B16 0%, #C49A32 100%)",
     borderRadius: 10,
   },
 
@@ -3506,7 +3520,7 @@ const styles = {
     gap: 10,
     cursor: "pointer",
     padding: "12px 14px",
-    background: "#FDF2F4",
+    background: "#FAF0D7",
     borderRadius: 10,
     border: "1px solid #FECDD3",
   },

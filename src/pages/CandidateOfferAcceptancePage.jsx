@@ -155,7 +155,7 @@ export default function CandidateOfferAcceptancePage() {
       <div style={styles.container}>
         <div style={{ ...styles.card, maxWidth: 500, textAlign: 'center', padding: 40 }}>
           <div style={{ fontSize: 48, marginBottom: 16 }}>⚠️</div>
-          <h2 style={{ color: '#9F0B22', marginBottom: 8 }}>Offer Letter Unavailable</h2>
+          <h2 style={{ color: '#A77B16', marginBottom: 8 }}>Offer Letter Unavailable</h2>
           <p style={{ color: '#64748B', lineHeight: 1.5 }}>
             {error || 'This offer letter link is invalid, expired, or has been revoked by management.'}
           </p>
@@ -175,7 +175,7 @@ export default function CandidateOfferAcceptancePage() {
         <div style={styles.headerBrand}>
           <div style={styles.brandBadge}>AI</div>
           <div>
-            <div style={styles.brandTitle}>ALTERA INTERIOR</div>
+            <div style={styles.brandTitle}>ARU HOME SOLUTIONS</div>
             <div style={styles.brandSub}>LUXURY INTERIORS • CANDIDATE PORTAL</div>
           </div>
         </div>
@@ -263,7 +263,7 @@ export default function CandidateOfferAcceptancePage() {
               </div>
               <div style={styles.gridItem}>
                 <span style={styles.gridLabel}>Date of Joining</span>
-                <span style={{ ...styles.gridVal, color: '#9F0B22' }}>
+                <span style={{ ...styles.gridVal, color: '#A77B16' }}>
                   {new Date(offer.joiningDate).toLocaleDateString('en-IN', {
                     day: 'numeric',
                     month: 'long',
@@ -291,9 +291,9 @@ export default function CandidateOfferAcceptancePage() {
                 <span>Monthly Gross Salary:</span>
                 <strong style={{ fontSize: 18, color: '#0F172A' }}>{formatINR(offer.monthlySalary)} / month</strong>
               </div>
-              <div style={{ ...styles.salaryRow, borderTop: '2px solid #9F0B22', paddingTop: 10, marginTop: 10 }}>
+              <div style={{ ...styles.salaryRow, borderTop: '2px solid #A77B16', paddingTop: 10, marginTop: 10 }}>
                 <span>Annual Total CTC Package:</span>
-                <strong style={{ fontSize: 22, color: '#9F0B22' }}>{formatINR(offer.annualCTC)} / year</strong>
+                <strong style={{ fontSize: 22, color: '#A77B16' }}>{formatINR(offer.annualCTC)} / year</strong>
               </div>
               <div style={styles.cycleBox}>
                 <strong>Salary Payment Cycle:</strong> {offer.salaryPaymentCycle}
@@ -329,7 +329,7 @@ export default function CandidateOfferAcceptancePage() {
               <button
                 onClick={() => printOfferLetterPdf(offer)}
                 style={{
-                  background: '#9F0B22',
+                  background: '#A77B16',
                   color: '#FFFFFF',
                   border: 'none',
                   padding: '9px 18px',
@@ -380,7 +380,7 @@ export default function CandidateOfferAcceptancePage() {
           <div style={styles.modalCard}>
             <h2 style={{ color: '#0F172A', marginBottom: 12 }}>Digital Offer Acceptance</h2>
             <p style={{ color: '#64748B', fontSize: 13, lineHeight: 1.5, marginBottom: 16 }}>
-              You are accepting the official employment offer from <strong>Altera Interior Pvt. Ltd.</strong> for the
+              You are accepting the official employment offer from <strong>ARU HOME SOLUTIONS</strong> for the
               position of <strong>{offer.designation}</strong>.
             </p>
 
@@ -435,7 +435,7 @@ export default function CandidateOfferAcceptancePage() {
                   placeholder="Type your name as signature..."
                   value={typedSignature}
                   onChange={(e) => setTypedSignature(e.target.value)}
-                  style={{ ...styles.input, fontFamily: 'cursive', fontSize: 18, color: '#9F0B22' }}
+                  style={{ ...styles.input, fontFamily: 'cursive', fontSize: 18, color: '#A77B16' }}
                 />
               ) : (
                 <div>
@@ -472,7 +472,7 @@ export default function CandidateOfferAcceptancePage() {
       {isRejectModalOpen && (
         <div style={styles.modalOverlay}>
           <div style={styles.modalCard}>
-            <h2 style={{ color: '#9F0B22', marginBottom: 12 }}>Decline Employment Offer</h2>
+            <h2 style={{ color: '#A77B16', marginBottom: 12 }}>Decline Employment Offer</h2>
             <p style={{ color: '#64748B', fontSize: 13, marginBottom: 16 }}>
               Please state your reason for declining this offer letter:
             </p>
@@ -523,7 +523,7 @@ const styles = {
     width: 38,
     height: 38,
     borderRadius: 8,
-    background: 'linear-gradient(135deg, #9F0B22 0%, #C8102E 100%)',
+    background: 'linear-gradient(135deg, #A77B16 0%, #C49A32 100%)',
     color: '#FFF',
     fontWeight: 800,
     display: 'flex',
@@ -615,10 +615,10 @@ const styles = {
     padding: '14px 18px',
     border: 'none',
     background: '#FFFFFF',
-    color: '#9F0B22',
+    color: '#A77B16',
     fontWeight: 700,
     fontSize: 13.5,
-    borderBottom: '3px solid #9F0B22',
+    borderBottom: '3px solid #A77B16',
     cursor: 'pointer',
   },
   tabContent: {
@@ -626,7 +626,7 @@ const styles = {
   },
   greetingBox: {
     background: '#FAF8F5',
-    borderLeft: '4px solid #9F0B22',
+    borderLeft: '4px solid #A77B16',
     padding: '16px 20px',
     borderRadius: '0 8px 8px 0',
     marginBottom: 24,
@@ -693,14 +693,14 @@ const styles = {
   },
   ruleCard: {
     background: '#FAF8F5',
-    borderLeft: '3px solid #9F0B22',
+    borderLeft: '3px solid #A77B16',
     padding: '12px 16px',
     borderRadius: '0 8px 8px 0',
   },
   ruleTitle: {
     fontSize: 13,
     fontWeight: 700,
-    color: '#9F0B22',
+    color: '#A77B16',
     marginBottom: 4,
   },
   ruleDesc: {
@@ -723,7 +723,7 @@ const styles = {
     justifyContent: 'space-between',
   },
   acceptBtn: {
-    background: 'linear-gradient(135deg, #9F0B22 0%, #C8102E 100%)',
+    background: 'linear-gradient(135deg, #A77B16 0%, #C49A32 100%)',
     color: '#FFF',
     border: 'none',
     padding: '12px 24px',
@@ -735,8 +735,8 @@ const styles = {
   },
   rejectBtn: {
     background: '#FFF',
-    color: '#9F0B22',
-    border: '1px solid #9F0B22',
+    color: '#A77B16',
+    border: '1px solid #A77B16',
     padding: '12px 20px',
     borderRadius: 8,
     fontWeight: 700,
@@ -801,13 +801,13 @@ const styles = {
   sigTypeActive: {
     background: 'none',
     border: 'none',
-    color: '#9F0B22',
+    color: '#A77B16',
     fontWeight: 700,
     cursor: 'pointer',
     marginLeft: 8,
   },
   canvas: {
-    border: '1px dashed #9F0B22',
+    border: '1px dashed #A77B16',
     borderRadius: 8,
     background: '#FAF8F5',
     cursor: 'crosshair',
@@ -834,7 +834,7 @@ const styles = {
     width: 36,
     height: 36,
     border: '3px solid #E2E8F0',
-    borderTopColor: '#9F0B22',
+    borderTopColor: '#A77B16',
     borderRadius: '50%',
     animation: 'spin 1s linear infinite',
     margin: '0 auto',

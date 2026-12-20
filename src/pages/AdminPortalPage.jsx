@@ -72,12 +72,6 @@ export default function AdminPortalPage() {
               <div style={styles.kpiVal}>{formatCurrency(stats?.quotationValue)}</div>
               <div style={styles.kpiSub}>Total quotation proposals value</div>
             </div>
-
-            <div className="card" style={{ padding: 16, border: '1px solid #e2e8f0', borderRadius: 10 }}>
-              <div style={styles.kpiLabel}>Live Active GPS Trackings</div>
-              <div style={styles.kpiVal}>{(stats?.activeBikeSessions || []).length}</div>
-              <div style={styles.kpiSub}>Field staff bike sessions active</div>
-            </div>
           </div>
 
           {/* ── Admin Management Shortcuts ─────────────────────────── */}

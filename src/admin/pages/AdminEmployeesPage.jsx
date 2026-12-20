@@ -113,7 +113,6 @@ export default function AdminEmployeesPage({ subRoute = 'list', employeeId = nul
     projects: false,
     quotation: false,
     reports: false,
-    bikeTracking: false,
   });
   const [appPermsSubmitting, setAppPermsSubmitting] = useState(false);
 
@@ -129,7 +128,6 @@ export default function AdminEmployeesPage({ subRoute = 'list', employeeId = nul
       projects: existing.projects !== undefined ? Boolean(existing.projects) : false,
       quotation: existing.quotation !== undefined ? Boolean(existing.quotation) : (existing.quotations !== undefined ? Boolean(existing.quotations) : false),
       reports: existing.reports !== undefined ? Boolean(existing.reports) : false,
-      bikeTracking: existing.bikeTracking !== undefined ? Boolean(existing.bikeTracking) : false,
     });
   };
 
@@ -485,7 +483,7 @@ export default function AdminEmployeesPage({ subRoute = 'list', employeeId = nul
                             <div>{emp.name}</div>
                             <div style={{ fontSize: 11, color: '#64748B', fontWeight: 400 }}>{emp.email}</div>
                           </td>
-                          <td style={{ ...styles.td, fontWeight: 700, color: '#7A131A', fontFamily: 'monospace' }}>
+                          <td style={{ ...styles.td, fontWeight: 700, color: '#A77B16', fontFamily: 'monospace' }}>
                             {emp.employeeId || 'EMP-N/A'}
                           </td>
                           <td style={styles.td}>{emp.phone || '—'}</td>
@@ -519,7 +517,7 @@ export default function AdminEmployeesPage({ subRoute = 'list', employeeId = nul
                           </td>
                           <td style={styles.td}>
                             <div style={{ display: 'flex', gap: 6, flexWrap: 'nowrap', alignItems: 'center', justifyContent: 'flex-end' }}>
-                              <button onClick={() => navigate(`/admin/employees/${emp._id}`)} style={{ ...styles.actionBtn, color: '#C8102E' }}>
+                              <button onClick={() => navigate(`/admin/employees/${emp._id}`)} style={{ ...styles.actionBtn, color: '#C49A32' }}>
                                 View
                               </button>
 
@@ -541,14 +539,14 @@ export default function AdminEmployeesPage({ subRoute = 'list', employeeId = nul
 
                               <button
                                 onClick={() => handleOpenSalaryModal(emp)}
-                                style={{ ...styles.actionBtn, background: '#C8102E', color: '#FFFFFF', borderColor: '#C8102E' }}
+                                style={{ ...styles.actionBtn, background: '#C49A32', color: '#FFFFFF', borderColor: '#C49A32' }}
                               >
                                 {hasSalary ? 'Edit Salary' : 'Set Salary'}
                               </button>
 
                               <button
                                 onClick={() => handleOpenAppPermissionsModal(emp)}
-                                style={{ ...styles.actionBtn, background: '#C8102E', color: '#FFFFFF', borderColor: '#C8102E' }}
+                                style={{ ...styles.actionBtn, background: '#C49A32', color: '#FFFFFF', borderColor: '#C49A32' }}
                               >
                                 App Permissions
                               </button>
@@ -723,7 +721,6 @@ export default function AdminEmployeesPage({ subRoute = 'list', employeeId = nul
                       { key: 'projects', label: 'Projects', desc: 'Assigned Projects View' },
                       { key: 'quotation', label: 'Quotations', desc: 'Quotations & Proposals' },
                       { key: 'reports', label: 'Reports', desc: 'Daily Work Summaries' },
-                      { key: 'bikeTracking', label: 'Bike Tracking', desc: 'GPS Meter & Trip Tracking' },
                     ].map((item) => (
                       <label
                         key={item.key}
@@ -733,8 +730,8 @@ export default function AdminEmployeesPage({ subRoute = 'list', employeeId = nul
                           gap: 10,
                           padding: 12,
                           borderRadius: 10,
-                          border: appPermsForm[item.key] ? '2px solid #7A131A' : '1px solid #CBD5E1',
-                          background: appPermsForm[item.key] ? '#EFF6FF' : '#FFFFFF',
+                          border: appPermsForm[item.key] ? '2px solid #A77B16' : '1px solid #CBD5E1',
+                          background: appPermsForm[item.key] ? '#FBF4E3' : '#FFFFFF',
                           cursor: 'pointer',
                           transition: 'all 0.15s ease'
                         }}
@@ -743,10 +740,10 @@ export default function AdminEmployeesPage({ subRoute = 'list', employeeId = nul
                           type="checkbox"
                           checked={Boolean(appPermsForm[item.key])}
                           onChange={(e) => setAppPermsForm({ ...appPermsForm, [item.key]: e.target.checked })}
-                          style={{ marginTop: 2, width: 16, height: 16, cursor: 'pointer', accentColor: '#7A131A' }}
+                          style={{ marginTop: 2, width: 16, height: 16, cursor: 'pointer', accentColor: '#A77B16' }}
                         />
                         <div>
-                          <div style={{ fontSize: 13, fontWeight: 700, color: appPermsForm[item.key] ? '#7A131A' : '#1E293B' }}>
+                          <div style={{ fontSize: 13, fontWeight: 700, color: appPermsForm[item.key] ? '#A77B16' : '#1E293B' }}>
                             {item.label} {appPermsForm[item.key] ? '✅ [ON]' : '❌ [OFF]'}
                           </div>
                           <div style={{ fontSize: 11, color: '#64748B', marginTop: 2 }}>{item.desc}</div>
@@ -808,7 +805,7 @@ const styles = {
   controlsBar: { display: 'flex', justifyContent: 'space-between', gap: 14, marginBottom: 20, flexWrap: 'wrap' },
   searchInput: { padding: '9px 14px', borderRadius: 8, border: '1px solid #CBD5E1', fontSize: 13, minWidth: 240, outline: 'none' },
   select: { padding: '9px 12px', borderRadius: 8, border: '1px solid #CBD5E1', fontSize: 13, background: '#FFFFFF', outline: 'none' },
-  primaryBtn: { background: '#C8102E', color: '#FFFFFF', border: 'none', padding: '10px 18px', borderRadius: 8, fontWeight: 600, fontSize: 13, cursor: 'pointer' },
+  primaryBtn: { background: '#C49A32', color: '#FFFFFF', border: 'none', padding: '10px 18px', borderRadius: 8, fontWeight: 600, fontSize: 13, cursor: 'pointer' },
   secondaryBtn: { background: '#FFFFFF', color: '#475569', border: '1px solid #CBD5E1', padding: '9px 16px', borderRadius: 8, fontWeight: 600, fontSize: 13, cursor: 'pointer' },
   tableCard: { background: '#FFFFFF', borderRadius: 12, border: '1px solid #E2E8F0', overflow: 'hidden' },
   table: { width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: 13 },
@@ -816,7 +813,7 @@ const styles = {
   th: { padding: '12px 14px', fontSize: 11, fontWeight: 700, color: '#64748B', textTransform: 'uppercase' },
   tr: { borderBottom: '1px solid #F1F5F9' },
   td: { padding: '14px', color: '#334155' },
-  actionBtn: { padding: '5px 10px', borderRadius: 6, border: '1px solid #CBD5E1', background: '#FFFFFF', fontSize: 12, fontWeight: 600, cursor: 'pointer', color: '#7A131A' },
+  actionBtn: { padding: '5px 10px', borderRadius: 6, border: '1px solid #CBD5E1', background: '#FFFFFF', fontSize: 12, fontWeight: 600, cursor: 'pointer', color: '#A77B16' },
   cardForm: { background: '#FFFFFF', borderRadius: 12, padding: 28, border: '1px solid #E2E8F0' },
   formTitle: { fontSize: 20, fontWeight: 800, color: '#0F172A', margin: 0 },
   gridForm: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 18, marginTop: 20 },

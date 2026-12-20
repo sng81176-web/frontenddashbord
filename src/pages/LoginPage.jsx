@@ -114,15 +114,15 @@ export default function LoginPage() {
           <div style={s.logoWrap}>
             <img
               src="/company-logo.png"
-              alt="Altera Interior"
+              alt="ARU Home Solutions"
               style={s.logoImg}
             />
           </div>
-          <h1 style={s.title}>Employee Management System</h1>
+          <h1 style={s.title}>ARU Home Solutions</h1>
           <p style={s.subtitle}>
             {isSuperLogin
               ? "Super Admin Portal — Sign in to continue"
-              : "Altera Interior — Sign in to your workspace"}
+              : "ARU Home Solutions — Sign in to your workspace"}
           </p>
         </div>
 
@@ -257,7 +257,7 @@ export default function LoginPage() {
               href="/super-admin/forgot-password"
               style={{
                 fontSize: 13,
-                color: "#9F0B22",
+                color: "#A77B16",
                 textDecoration: "none",
                 fontWeight: 600,
               }}
@@ -268,7 +268,7 @@ export default function LoginPage() {
         </form>
 
         <p style={s.footer}>
-          Employee Management System &copy; {new Date().getFullYear()}
+          ARU Home solution &copy; {new Date().getFullYear()}
         </p>
       </div>
     </div>

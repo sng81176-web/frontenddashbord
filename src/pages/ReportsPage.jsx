@@ -105,7 +105,7 @@ export default function ReportsPage() {
       const content = btoa(JSON.stringify(reportData, null, 2));
       await api.post('/reports/send-email', {
         recipients: [recipientEmail],
-        subject: emailSubject || `[Altera Interior] ${selectedReport.toUpperCase()} Report`,
+        subject: emailSubject || `[ARU HOME SOLUTIONS] ${selectedReport.toUpperCase()} Report`,
         reportType: selectedReport,
         period: periodLabel,
         attachmentBase64: content,
@@ -275,7 +275,7 @@ export default function ReportsPage() {
                   value={emailSubject}
                   onChange={(e) => setEmailSubject(e.target.value)}
                   style={styles.input}
-                  placeholder={`[Altera Studio] ${selectedReport.toUpperCase()} Report - ${periodLabel}`}
+                  placeholder={`[ARU HOME SOLUTIONS] ${selectedReport.toUpperCase()} Report - ${periodLabel}`}
                 />
               </div>
               <div style={{ background: '#f8fafc', padding: 12, borderRadius: 6, fontSize: 12, color: '#475569', border: '1px solid #e2e8f0' }}>

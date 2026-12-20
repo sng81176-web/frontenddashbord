@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { io } from "socket.io-client";
 import LoadingSpinner from "../components/LoadingSpinner";
 import { useAuth } from "../context/AuthContext";
-import AdminLayout from "../layouts/AdminLayout";
+import AdminAppLayout from "../admin/layouts/AdminAppLayout";
 import api, { SOCKET_URL } from "../services/api";
 
 const GRANULAR_MODULES = [
@@ -17,7 +17,6 @@ const GRANULAR_MODULES = [
     label: "Attendance",
     actions: ["view", "create", "edit", "delete", "export"],
   },
-  { key: "tracking", label: "Bike Tracking", actions: ["view", "export"] },
   {
     key: "payroll",
     label: "Payroll",
@@ -203,9 +202,9 @@ export default function AdminAccessPage() {
 
   if (!isAdminUser) {
     return (
-      <AdminLayout title="Admin Access Control">
+      <AdminAppLayout title="Admin Access Control">
         <div style={{ padding: 40, textAlign: "center" }}>
-          <h2 style={{ color: "#9f0b22", fontWeight: 800 }}>
+          <h2 style={{ color: "#A77B16", fontWeight: 800 }}>
             Access Restricted
           </h2>
           <p
@@ -219,7 +218,7 @@ export default function AdminAccessPage() {
             This page is restricted to Administrator accounts.
           </p>
         </div>
-      </AdminLayout>
+      </AdminAppLayout>
     );
   }
 
@@ -447,11 +446,11 @@ export default function AdminAccessPage() {
     if (r === "SUPER_ADMIN")
       return { bg: "#f3e8ff", color: "#6d28d9", label: "SUPER ADMIN" };
     if (r === "ADMIN")
-      return { bg: "#e0f2fe", color: "#0284c7", label: "ADMIN" };
+      return { bg: "#e0f2fe", color: "#C49A32", label: "ADMIN" };
     if (r === "SALES")
       return { bg: "#fef3c7", color: "#d97706", label: "SALES" };
     if (r === "MANAGER")
-      return { bg: "#d1fae5", color: "#7A131A", label: "MANAGER" };
+      return { bg: "#d1fae5", color: "#A77B16", label: "MANAGER" };
     return { bg: "#f1f5f9", color: "#475569", label: r || "STAFF" };
   };
 
@@ -491,7 +490,7 @@ export default function AdminAccessPage() {
                 fontSize: 12,
                 padding: "4px 12px",
                 background: "#e0f2fe",
-                color: "#0284c7",
+                color: "#C49A32",
                 border: "none",
                 borderRadius: 16,
                 cursor: "pointer",
@@ -634,7 +633,7 @@ export default function AdminAccessPage() {
   };
 
   return (
-    <AdminLayout title="Admin Access Control">
+    <AdminAppLayout title="Admin Access Control">
       {/* ── Banner ───────────────────────────────────────────── */}
       <div style={styles.banner}>
         <div>
@@ -689,7 +688,7 @@ export default function AdminAccessPage() {
             target="_blank"
             rel="noreferrer"
             style={{
-              color: "#0284c7",
+              color: "#C49A32",
               fontWeight: "bold",
               textDecoration: "underline",
             }}
@@ -705,7 +704,7 @@ export default function AdminAccessPage() {
           className="card"
           style={{
             padding: 14,
-            borderLeft: "4px solid #0284c7",
+            borderLeft: "4px solid #C49A32",
             background: "#f0f9ff",
           }}
         >
@@ -733,7 +732,7 @@ export default function AdminAccessPage() {
           className="card"
           style={{
             padding: 14,
-            borderLeft: "4px solid #7A131A",
+            borderLeft: "4px solid #A77B16",
             background: "#ecfdf5",
           }}
         >
@@ -817,7 +816,7 @@ export default function AdminAccessPage() {
                   cursor: "pointer",
                   fontWeight: 700,
                   background:
-                    activeFilter === "ADMINS_ONLY" ? "#0284c7" : "#f0f9ff",
+                    activeFilter === "ADMINS_ONLY" ? "#C49A32" : "#f0f9ff",
                   color: activeFilter === "ADMINS_ONLY" ? "#ffffff" : "#0369a1",
                 }}
                 onClick={() => setActiveFilter("ADMINS_ONLY")}
@@ -1612,7 +1611,7 @@ export default function AdminAccessPage() {
           </div>
         </div>
       )}
-    </AdminLayout>
+    </AdminAppLayout>
   );
 }
 

@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import api from '../services/api';
 
 const SOURCE_STYLES = {
-  'Marked by Super Admin': { bg: '#FDF2F8', border: '#FBCFE8', color: '#9F0B22' },
-  'Marked by Admin': { bg: '#EFF6FF', border: '#BFDBFE', color: '#1D4ED8' },
+  'Marked by Super Admin': { bg: '#FDF2F8', border: '#FBCFE8', color: '#A77B16' },
+  'Marked by Admin': { bg: '#FBF4E3', border: '#BFDBFE', color: '#1D4ED8' },
   'Self Attendance': { bg: '#F1F5F9', border: '#CBD5E1', color: '#334155' },
 };
 

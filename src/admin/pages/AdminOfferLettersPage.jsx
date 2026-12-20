@@ -6,89 +6,24 @@ import ConfirmModal from '../../components/ConfirmModal';
 import api from '../../services/api';
 import {
   printOfferLetterPdf,
+  downloadOfferLetterPdf,
   generateOfferLetterPdfBlob,
   syncOfferLetterPdfToDrive,
+  getDefaultEmploymentClauses,
+  numberToIndianWords,
+  formatINR,
+  formatDate,
 } from '../../services/offerLetterPdfGenerator';
 import { openDriveFileAuthenticated } from '../../services/pdfHtmlRenderer';
 import { COMPANY_LOGO_DATA_URL } from '../../constants/companyLogo';
 
-const EXACT_15_RULES = [
-  {
-    ruleNumber: 1,
-    title: 'Client Communication & Personal Contact',
-    description: "Employees must not share or use personal mobile numbers, personal email IDs or private social-media accounts for direct client communication without written authorization. All official client communication must be made through the company's authorized office number / official communication channels.",
-  },
-  {
-    ruleNumber: 2,
-    title: 'No Personal Work During Office Hours',
-    description: 'During working hours, employees must devote their time and attention to the company. Employees shall not perform work, assignments, freelance projects or business activities for any other client / company during office hours.',
-  },
-  {
-    ruleNumber: 3,
-    title: 'Confidentiality',
-    description: 'All client information, quotations, designs, drawings, measurements, vendor details, pricing, project information, documents, passwords and other company information must be kept strictly confidential and must not be shared with unauthorized persons.',
-  },
-  {
-    ruleNumber: 4,
-    title: 'Client & Company Property',
-    description: 'Client documents, samples, keys, drawings, photographs, files, software access, company devices and other materials must be handled responsibly and returned when requested or upon separation from the company.',
-  },
-  {
-    ruleNumber: 5,
-    title: 'Professional Conduct',
-    description: 'Employees must maintain professional behaviour, punctuality, appropriate communication and respectful conduct with clients, management, colleagues, vendors and contractors.',
-  },
-  {
-    ruleNumber: 6,
-    title: 'Attendance & Punctuality',
-    description: 'Employees are expected to report on time and follow the working hours, attendance system and leave procedure prescribed by the company.',
-  },
-  {
-    ruleNumber: 7,
-    title: 'Leave & Absence',
-    description: 'Planned leave should be requested and approved in advance. In case of an emergency or unavoidable absence, the employee must inform the reporting manager / office at the earliest possible time.',
-  },
-  {
-    ruleNumber: 8,
-    title: 'Notice Period',
-    description: "An employee intending to resign or discontinue employment must provide at least 15 days' prior written notice to the company, unless otherwise agreed in writing by management.",
-  },
-  {
-    ruleNumber: 9,
-    title: 'Handover on Exit',
-    description: 'Before leaving the company, the employee must complete pending responsibilities and provide a proper handover of files, client information, project status, passwords, company property and other work-related materials.',
-  },
-  {
-    ruleNumber: 10,
-    title: 'Conflict of Interest',
-    description: "Employees must disclose any situation that may create a conflict between their personal interests and the company's interests. No employee may use company clients, leads or resources for personal commercial benefit.",
-  },
-  {
-    ruleNumber: 11,
-    title: 'No Unauthorized Commitments',
-    description: 'Employees must not promise prices, discounts, timelines, designs, refunds, services or other commitments to clients on behalf of the company without authorization.',
-  },
-  {
-    ruleNumber: 12,
-    title: 'Use of Company Resources',
-    description: 'Company systems, software, internet, devices, documents and other resources must be used responsibly and primarily for official work.',
-  },
-  {
-    ruleNumber: 13,
-    title: 'Social Media & Public Communication',
-    description: 'Employees must not publish confidential project information, client details, internal documents or statements representing the company without authorization.',
-  },
-  {
-    ruleNumber: 14,
-    title: 'Policy Updates',
-    description: 'The company may update its internal policies, procedures and operational guidelines from time to time. Employees are expected to comply with applicable updated policies communicated by management.',
-  },
-  {
-    ruleNumber: 15,
-    title: 'Disciplinary Action',
-    description: 'Violation of company rules, misuse of confidential information, unauthorized client dealing, fraud, serious misconduct or repeated non-compliance may result in disciplinary action, up to and including termination, subject to applicable law and company policy.',
-  },
-];
+const readFileAsDataUrl = (file) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
 
 export default function AdminOfferLettersPage({ subRoute = 'list', offerLetterId = null }) {
   const navigate = useNavigate();
@@ -104,21 +39,41 @@ export default function AdminOfferLettersPage({ subRoute = 'list', offerLetterId
 
   // Form State
   const [formDoc, setFormDoc] = useState({
+    employeeId: '',
+    companyName: 'ARU Home Solutions',
+    companyAddress: '',
+    offerLetterDate: new Date().toISOString().split('T')[0],
     candidateName: '',
     email: '',
     mobile: '',
-    designation: 'Senior Interior Designer',
+    designation: 'Interior Designer',
     department: 'Design & Architecture',
     joiningDate: new Date().toISOString().split('T')[0],
     employmentType: 'Full Time',
-    reportingManager: 'Head of Operations',
-    workLocation: 'Gurugram, Haryana',
+    reportingManager: 'Management',
+    workLocation: 'Office / Site',
     probationPeriod: '3 Months',
-    noticePeriod: '30 Days',
-    monthlySalary: 50000,
-    annualCTC: 600000,
-    rulesAndRegulations: 'Standard company confidentiality, non-compete, and employment policies apply.',
+    workingHours: '10:00 AM to 7:00 PM',
+    reportingTime: '9:45 AM',
+    weeklyOff: '1 Weekly Off (6 Days Working)',
+    noticePeriod: '45 Days',
+    employmentCommitment: 'One Year',
+    monthlySalary: 23000,
+    salaryInWords: numberToIndianWords(23000),
+    annualCTC: 276000,
+    companyLogo: '',
+    authorizedSignatoryName: '',
+    authorizedSignatoryDesignation: '',
+    authorizedSignature: '',
+    companySeal: '',
+    additionalTerms: '',
+    rulesAndRegulations: getDefaultEmploymentClauses({
+      companyName: 'ARU Home Solutions',
+      monthlySalary: 23000,
+      salaryInWords: numberToIndianWords(23000),
+    }),
   });
+  const [showTermsEditor, setShowTermsEditor] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [emailSending, setEmailSending] = useState(false);
@@ -201,10 +156,14 @@ export default function AdminOfferLettersPage({ subRoute = 'list', offerLetterId
 
   useEffect(() => {
     if (offerLetterId && offerLetters.length > 0) {
-      const found = offerLetters.find((x) => x._id === offerLetterId);
+      const found = offerLetters.find((x) => (x._id || x.id) === offerLetterId);
       if (found) {
         setSelectedOffer(found);
         setFormDoc({
+          employeeId: found.employeeId || '',
+          companyName: found.companyName || 'ARU Home Solutions',
+          companyAddress: found.companyAddress || '',
+          offerLetterDate: found.offerLetterDate ? new Date(found.offerLetterDate).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
           candidateName: found.candidateName || '',
           email: found.email || '',
           mobile: found.mobile || '',
@@ -212,13 +171,26 @@ export default function AdminOfferLettersPage({ subRoute = 'list', offerLetterId
           department: found.department || '',
           joiningDate: found.joiningDate ? new Date(found.joiningDate).toISOString().split('T')[0] : '',
           employmentType: found.employmentType || 'Full Time',
-          reportingManager: found.reportingManager || '',
-          workLocation: found.workLocation || '',
-          probationPeriod: found.probationPeriod || '',
-          noticePeriod: found.noticePeriod || '',
+          reportingManager: found.reportingManager || 'Management',
+          workLocation: found.workLocation || 'Office / Site',
+          probationPeriod: found.probationPeriod || '3 Months',
+          workingHours: found.workingHours || '10:00 AM to 7:00 PM',
+          reportingTime: found.reportingTime || '9:45 AM',
+          weeklyOff: found.weeklyOff || '1 Weekly Off (6 Days Working)',
+          noticePeriod: found.noticePeriod || '45 Days',
+          employmentCommitment: found.employmentCommitment || 'One Year',
           monthlySalary: found.monthlySalary || 0,
+          salaryInWords: found.salaryInWords || numberToIndianWords(found.monthlySalary || 0),
           annualCTC: found.annualCTC || 0,
-          rulesAndRegulations: found.rulesAndRegulations || '',
+          companyLogo: found.companyLogo || '',
+          authorizedSignatoryName: found.authorizedSignatoryName || '',
+          authorizedSignatoryDesignation: found.authorizedSignatoryDesignation || '',
+          authorizedSignature: found.authorizedSignature || '',
+          companySeal: found.companySeal || '',
+          additionalTerms: found.additionalTerms || '',
+          rulesAndRegulations: Array.isArray(found.rulesAndRegulations) && found.rulesAndRegulations.length > 0
+            ? found.rulesAndRegulations
+            : getDefaultEmploymentClauses(found),
         });
       }
     }
@@ -247,19 +219,46 @@ export default function AdminOfferLettersPage({ subRoute = 'list', offerLetterId
   };
 
   const handleSelectEmployee = (empId) => {
-    const emp = employees.find((e) => e._id === empId);
+    const emp = employees.find((e) => (e._id || e.id) === empId);
     if (emp) {
-      const mSal = emp.salary || 50000;
-      setFormDoc({
-        ...formDoc,
-        candidateName: emp.name,
-        email: emp.email,
-        mobile: emp.phone || '',
-        designation: emp.designation || formDoc.designation,
-        department: emp.department || formDoc.department,
+      const mSal = Number(emp.salary || 23000);
+      const words = numberToIndianWords(mSal);
+      setFormDoc((prev) => ({
+        ...prev,
+        employeeId: emp.id || emp._id || '',
+        candidateName: emp.fullName || emp.name || '',
+        email: emp.email || emp.user?.email || '',
+        mobile: emp.phone || emp.mobile || '',
+        designation: emp.designation || prev.designation,
+        department: emp.department?.name || emp.department || prev.department,
         monthlySalary: mSal,
+        salaryInWords: words,
         annualCTC: mSal * 12,
+        rulesAndRegulations: getDefaultEmploymentClauses({
+          ...prev,
+          monthlySalary: mSal,
+          salaryInWords: words,
+        }),
+      }));
+    }
+  };
+
+  const handleUploadSignedOffer = async (offerId, file) => {
+    if (!offerId || !file) return;
+    try {
+      setEmailSending(true);
+      const form = new FormData();
+      form.append('file', file);
+      const res = await api.post(`/offer-letters/${offerId}/upload-signed`, form, {
+        headers: { 'Content-Type': 'multipart/form-data' },
       });
+      if (res.data?.offerLetter) setSelectedOffer(res.data.offerLetter);
+      setToast({ message: 'Signed offer letter uploaded & marked ACCEPTED.', type: 'success' });
+      fetchOfferLetters();
+    } catch (err) {
+      setToast({ message: err.response?.data?.message || 'Failed to upload signed offer letter.', type: 'error' });
+    } finally {
+      setEmailSending(false);
     }
   };
 
@@ -358,31 +357,23 @@ export default function AdminOfferLettersPage({ subRoute = 'list', offerLetterId
 
           <form onSubmit={handleSaveOfferLetter} style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
             {subRoute === 'create' && (
-              <div style={{ background: '#EFF6FF', padding: 14, borderRadius: 8, border: '1px solid #BFDBFE' }}>
-                <label style={{ ...styles.label, color: '#9F0B22' }}>Auto-populate from Existing Candidate / Employee:</label>
-                <select onChange={(e) => handleSelectEmployee(e.target.value)} style={{ ...styles.input, marginTop: 4, background: '#FFFFFF' }}>
-                  <option value="">Select Existing User...</option>
+              <div style={{ background: '#FBF4E3', padding: 14, borderRadius: 8, border: '1px solid #E9E1D0' }}>
+                <label style={{ ...styles.label, color: '#A77B16' }}>Auto-populate from Existing Employee:</label>
+                <select onChange={(e) => handleSelectEmployee(e.target.value)} value={formDoc.employeeId} style={{ ...styles.input, marginTop: 4, background: '#FFFFFF' }}>
+                  <option value="">Select Existing Employee...</option>
                   {employees.map((e) => (
-                    <option key={e._id} value={e._id}>{e.name} ({e.email})</option>
+                    <option key={e.id || e._id} value={e.id || e._id}>
+                      {e.fullName || e.name} {e.designation ? `— ${e.designation}` : ''} {e.email ? `(${e.email})` : ''}
+                    </option>
                   ))}
                 </select>
               </div>
             )}
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 16 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
               <div style={styles.field}>
-                <label style={styles.label}>Candidate Name *</label>
+                <label style={styles.label}>Employee Name *</label>
                 <input type="text" value={formDoc.candidateName} onChange={(e) => setFormDoc({ ...formDoc, candidateName: e.target.value })} required style={styles.input} />
-              </div>
-
-              <div style={styles.field}>
-                <label style={styles.label}>Email Address *</label>
-                <input type="email" value={formDoc.email} onChange={(e) => setFormDoc({ ...formDoc, email: e.target.value })} required style={styles.input} />
-              </div>
-
-              <div style={styles.field}>
-                <label style={styles.label}>Phone Number</label>
-                <input type="text" value={formDoc.mobile} onChange={(e) => setFormDoc({ ...formDoc, mobile: e.target.value })} style={styles.input} />
               </div>
 
               <div style={styles.field}>
@@ -391,8 +382,8 @@ export default function AdminOfferLettersPage({ subRoute = 'list', offerLetterId
               </div>
 
               <div style={styles.field}>
-                <label style={styles.label}>Department</label>
-                <input type="text" value={formDoc.department} onChange={(e) => setFormDoc({ ...formDoc, department: e.target.value })} style={styles.input} />
+                <label style={styles.label}>Offer Date</label>
+                <input type="date" value={formDoc.offerLetterDate} onChange={(e) => setFormDoc({ ...formDoc, offerLetterDate: e.target.value })} style={styles.input} />
               </div>
 
               <div style={styles.field}>
@@ -401,39 +392,192 @@ export default function AdminOfferLettersPage({ subRoute = 'list', offerLetterId
               </div>
 
               <div style={styles.field}>
-                <label style={styles.label}>Employment Type</label>
-                <select value={formDoc.employmentType} onChange={(e) => setFormDoc({ ...formDoc, employmentType: e.target.value })} style={styles.input}>
-                  <option value="Full Time">Full Time</option>
-                  <option value="Part Time">Part Time</option>
-                  <option value="Contract">Contract</option>
-                  <option value="Internship">Internship</option>
-                </select>
+                <label style={styles.label}>Monthly Salary (₹) *</label>
+                <input
+                  type="number"
+                  value={formDoc.monthlySalary}
+                  onChange={(e) => {
+                    const m = Number(e.target.value || 0);
+                    setFormDoc({
+                      ...formDoc,
+                      monthlySalary: m,
+                      annualCTC: m * 12,
+                      salaryInWords: numberToIndianWords(m),
+                    });
+                  }}
+                  required
+                  style={styles.input}
+                />
               </div>
 
               <div style={styles.field}>
-                <label style={styles.label}>Monthly Salary (₹)</label>
-                <input type="number" value={formDoc.monthlySalary} onChange={(e) => setFormDoc({ ...formDoc, monthlySalary: Number(e.target.value), annualCTC: Number(e.target.value) * 12 })} required style={styles.input} />
+                <label style={styles.label}>Salary in Words</label>
+                <input type="text" value={formDoc.salaryInWords} onChange={(e) => setFormDoc({ ...formDoc, salaryInWords: e.target.value })} placeholder="Rupees Twenty-Three Thousand Only" style={styles.input} />
               </div>
 
               <div style={styles.field}>
-                <label style={styles.label}>Annual CTC (₹)</label>
-                <input type="number" value={formDoc.annualCTC} onChange={(e) => setFormDoc({ ...formDoc, annualCTC: Number(e.target.value) })} required style={styles.input} />
+                <label style={styles.label}>Email Address</label>
+                <input type="email" value={formDoc.email} onChange={(e) => setFormDoc({ ...formDoc, email: e.target.value })} style={styles.input} />
               </div>
 
               <div style={styles.field}>
-                <label style={styles.label}>Reporting Manager</label>
-                <input type="text" value={formDoc.reportingManager} onChange={(e) => setFormDoc({ ...formDoc, reportingManager: e.target.value })} style={styles.input} />
+                <label style={styles.label}>Phone Number</label>
+                <input type="text" value={formDoc.mobile} onChange={(e) => setFormDoc({ ...formDoc, mobile: e.target.value })} style={styles.input} />
               </div>
 
               <div style={styles.field}>
-                <label style={styles.label}>Work Location</label>
-                <input type="text" value={formDoc.workLocation} onChange={(e) => setFormDoc({ ...formDoc, workLocation: e.target.value })} style={styles.input} />
+                <label style={styles.label}>Working Hours</label>
+                <input type="text" value={formDoc.workingHours} onChange={(e) => setFormDoc({ ...formDoc, workingHours: e.target.value })} style={styles.input} />
               </div>
 
               <div style={styles.field}>
-                <label style={styles.label}>Probation Period</label>
-                <input type="text" value={formDoc.probationPeriod} onChange={(e) => setFormDoc({ ...formDoc, probationPeriod: e.target.value })} style={styles.input} />
+                <label style={styles.label}>Reporting Time</label>
+                <input type="text" value={formDoc.reportingTime} onChange={(e) => setFormDoc({ ...formDoc, reportingTime: e.target.value })} style={styles.input} />
               </div>
+
+              <div style={styles.field}>
+                <label style={styles.label}>Weekly Off</label>
+                <input type="text" value={formDoc.weeklyOff} onChange={(e) => setFormDoc({ ...formDoc, weeklyOff: e.target.value })} style={styles.input} />
+              </div>
+
+              <div style={styles.field}>
+                <label style={styles.label}>Notice Period</label>
+                <input type="text" value={formDoc.noticePeriod} onChange={(e) => setFormDoc({ ...formDoc, noticePeriod: e.target.value })} style={styles.input} />
+              </div>
+
+              <div style={styles.field}>
+                <label style={styles.label}>Employment Commitment</label>
+                <input type="text" value={formDoc.employmentCommitment} onChange={(e) => setFormDoc({ ...formDoc, employmentCommitment: e.target.value })} style={styles.input} />
+              </div>
+
+              <div style={styles.field}>
+                <label style={styles.label}>Company Name</label>
+                <input type="text" value={formDoc.companyName} onChange={(e) => setFormDoc({ ...formDoc, companyName: e.target.value })} style={styles.input} />
+              </div>
+
+              <div style={styles.field}>
+                <label style={styles.label}>Company Address</label>
+                <input type="text" value={formDoc.companyAddress} onChange={(e) => setFormDoc({ ...formDoc, companyAddress: e.target.value })} placeholder="Optional office address" style={styles.input} />
+              </div>
+
+              <div style={styles.field}>
+                <label style={styles.label}>Authorized Signatory Name</label>
+                <input type="text" value={formDoc.authorizedSignatoryName} onChange={(e) => setFormDoc({ ...formDoc, authorizedSignatoryName: e.target.value })} style={styles.input} />
+              </div>
+
+              <div style={styles.field}>
+                <label style={styles.label}>Signatory Designation</label>
+                <input type="text" value={formDoc.authorizedSignatoryDesignation} onChange={(e) => setFormDoc({ ...formDoc, authorizedSignatoryDesignation: e.target.value })} style={styles.input} />
+              </div>
+            </div>
+
+            {/* Company Branding & Signature Assets */}
+            <div style={{ background: '#FFFDF7', padding: 14, borderRadius: 10, border: '1px solid #E9E1D0', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14 }}>
+              <div style={styles.field}>
+                <label style={styles.label}>Company Logo (Optional override)</label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    if (f) setFormDoc({ ...formDoc, companyLogo: await readFileAsDataUrl(f) });
+                  }}
+                  style={styles.input}
+                />
+              </div>
+              <div style={styles.field}>
+                <label style={styles.label}>Authorized Signature Image</label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    if (f) setFormDoc({ ...formDoc, authorizedSignature: await readFileAsDataUrl(f) });
+                  }}
+                  style={styles.input}
+                />
+              </div>
+              <div style={styles.field}>
+                <label style={styles.label}>Company Seal Image</label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    if (f) setFormDoc({ ...formDoc, companySeal: await readFileAsDataUrl(f) });
+                  }}
+                  style={styles.input}
+                />
+              </div>
+            </div>
+
+            {/* Editable 15 Employment Clauses */}
+            <div style={{ border: '1px solid #E9E1D0', borderRadius: 10, padding: 14, background: '#FFFFFF' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                <div>
+                  <strong style={{ fontSize: 13.5, color: '#8A6D1B' }}>Employment Terms (15 Standard Clauses)</strong>
+                  <div style={{ fontSize: 12, color: '#716B60' }}>Pre-loaded from reference template. Edit any clause if needed.</div>
+                </div>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button
+                    type="button"
+                    onClick={() => setFormDoc({ ...formDoc, rulesAndRegulations: getDefaultEmploymentClauses(formDoc) })}
+                    style={styles.secondaryBtn}
+                  >
+                    Sync Terms with Salary/Hours
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowTermsEditor(!showTermsEditor)}
+                    style={styles.secondaryBtn}
+                  >
+                    {showTermsEditor ? 'Hide Clause Editor' : 'Edit 15 Clauses'}
+                  </button>
+                </div>
+              </div>
+
+              {showTermsEditor && Array.isArray(formDoc.rulesAndRegulations) && (
+                <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 12, maxHeight: 360, overflowY: 'auto', paddingRight: 6 }}>
+                  {formDoc.rulesAndRegulations.map((clause, idx) => (
+                    <div key={idx} style={{ padding: 10, borderRadius: 8, background: '#FFFDF7', border: '1px solid #E9E1D0' }}>
+                      <input
+                        type="text"
+                        value={clause.title || ''}
+                        onChange={(e) => {
+                          const next = [...formDoc.rulesAndRegulations];
+                          next[idx] = { ...next[idx], title: e.target.value };
+                          setFormDoc({ ...formDoc, rulesAndRegulations: next });
+                        }}
+                        style={{ ...styles.input, fontWeight: 700, marginBottom: 6 }}
+                      />
+                      <textarea
+                        rows={3}
+                        value={Array.isArray(clause.bullets) ? clause.bullets.join('\n') : clause.description || ''}
+                        onChange={(e) => {
+                          const next = [...formDoc.rulesAndRegulations];
+                          next[idx] = {
+                            ...next[idx],
+                            bullets: e.target.value.split('\n').filter((l) => l.trim() !== ''),
+                          };
+                          setFormDoc({ ...formDoc, rulesAndRegulations: next });
+                        }}
+                        style={{ ...styles.input, fontSize: 12, minHeight: 64 }}
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div style={styles.field}>
+              <label style={styles.label}>Additional Terms (Optional)</label>
+              <textarea
+                rows={3}
+                value={formDoc.additionalTerms}
+                onChange={(e) => setFormDoc({ ...formDoc, additionalTerms: e.target.value })}
+                placeholder="Any additional special terms or remarks..."
+                style={styles.input}
+              />
             </div>
 
             <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end', marginTop: 10 }}>
@@ -470,127 +614,147 @@ export default function AdminOfferLettersPage({ subRoute = 'list', offerLetterId
                 <button
                   onClick={() => handleManualSyncOfferPdf(selectedOffer)}
                   disabled={emailSending}
-                  style={{ ...styles.secondaryBtn, color: '#9F0B22', borderColor: '#FECDD3', background: '#FFF1F2' }}
+                  style={{ ...styles.secondaryBtn, color: '#A77B16', borderColor: '#FECDD3', background: '#FFF1F2' }}
                 >
                   ☁️ {emailSending ? 'Syncing...' : 'Save PDF to Drive'}
                 </button>
               )}
-              <button onClick={() => handleSendEmail(selectedOffer._id)} disabled={emailSending} style={{ ...styles.primaryBtn, background: '#7A131A' }}>
+              <button onClick={() => handleSendEmail(selectedOffer._id)} disabled={emailSending} style={{ ...styles.primaryBtn, background: '#A77B16' }}>
                 ✉️ {emailSending ? 'Sending...' : 'Email to Candidate'}
               </button>
-              <button onClick={() => printOfferLetterPdf(selectedOffer)} style={styles.primaryBtn}>🖨️ Download PDF</button>
+              <button onClick={() => downloadOfferLetterPdf(selectedOffer)} style={styles.primaryBtn}>⬇️ Download PDF</button>
+              <button onClick={() => printOfferLetterPdf(selectedOffer)} style={styles.secondaryBtn}>🖨️ Print</button>
+              <label style={{ ...styles.secondaryBtn, display: 'inline-flex', alignItems: 'center', cursor: 'pointer' }}>
+                📎 Upload Signed
+                <input
+                  type="file"
+                  accept=".pdf,image/*"
+                  style={{ display: 'none' }}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) handleUploadSignedOffer(selectedOffer._id || selectedOffer.id, f);
+                  }}
+                />
+              </label>
               <button onClick={() => navigate(basePath)} style={styles.secondaryBtn}>Back to List</button>
             </div>
           </div>
 
-          {/* Printable Letter Template */}
+          {/* Printable Letter Template matching Reference PDF */}
           <div style={styles.letterPage}>
-            {/* Header */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '3px solid #9F0B22', paddingBottom: 16, marginBottom: 24 }}>
-              <div>
-                <img src={COMPANY_LOGO_DATA_URL} alt="Altera Interior Logo" style={{ height: 50, maxWidth: 260, objectFit: 'contain', display: 'block' }} />
+            <div style={{ textAlign: 'center', marginBottom: 18 }}>
+              <img
+                src={selectedOffer.companyLogo || COMPANY_LOGO_DATA_URL}
+                alt={selectedOffer.companyName || 'ARU Home Solutions'}
+                style={{ maxHeight: 100, maxWidth: 210, objectFit: 'contain', display: 'block', margin: '0 auto 10px auto' }}
+              />
+              <div style={{ fontSize: 18, fontWeight: 800, color: '#111111', letterSpacing: '0.03em' }}>
+                {(selectedOffer.companyName || 'ARU Home Solutions').toUpperCase()}
               </div>
-              <div style={{ textAlign: 'right' }}>
-                <div style={{ fontSize: 14, fontWeight: 800, color: '#0F172A', letterSpacing: '0.04em' }}>OFFER OF EMPLOYMENT</div>
-                <div style={{ fontSize: 12, color: '#64748B' }}>Ref: {selectedOffer.offerLetterNumber}</div>
-                <div style={{ fontSize: 12, color: '#64748B' }}>Date: {new Date(selectedOffer.offerLetterDate || Date.now()).toLocaleDateString('en-IN')}</div>
+              <div style={{ fontSize: 16, fontWeight: 800, color: '#111111', marginTop: 2 }}>
+                OFFER LETTER &amp; EMPLOYMENT TERMS
               </div>
             </div>
 
-            {/* Letter Body */}
-            <div style={{ fontSize: 13.5, color: '#334155', lineHeight: 1.7 }}>
-              <p>To,</p>
-              <p style={{ fontWeight: 700, color: '#0F172A', margin: '4px 0' }}>{selectedOffer.candidateName}</p>
-              <p style={{ margin: 0 }}>{selectedOffer.email} | {selectedOffer.mobile}</p>
+            <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: 18, fontSize: 13 }}>
+              <tbody>
+                <tr>
+                  <td style={{ padding: '8px 12px', fontWeight: 700, border: '1px solid #C8B07B', background: '#FAF6EC', width: '28%' }}>Date</td>
+                  <td style={{ padding: '8px 12px', border: '1px solid #C8B07B' }}>{formatDate(selectedOffer.offerLetterDate)}</td>
+                </tr>
+                <tr>
+                  <td style={{ padding: '8px 12px', fontWeight: 700, border: '1px solid #C8B07B', background: '#FAF6EC' }}>Employee Name</td>
+                  <td style={{ padding: '8px 12px', border: '1px solid #C8B07B' }}>{selectedOffer.candidateName}</td>
+                </tr>
+                <tr>
+                  <td style={{ padding: '8px 12px', fontWeight: 700, border: '1px solid #C8B07B', background: '#FAF6EC' }}>Designation</td>
+                  <td style={{ padding: '8px 12px', border: '1px solid #C8B07B' }}>{selectedOffer.designation}</td>
+                </tr>
+                <tr>
+                  <td style={{ padding: '8px 12px', fontWeight: 700, border: '1px solid #C8B07B', background: '#FAF6EC' }}>Joining Date</td>
+                  <td style={{ padding: '8px 12px', border: '1px solid #C8B07B' }}>{formatDate(selectedOffer.joiningDate)}</td>
+                </tr>
+                <tr>
+                  <td style={{ padding: '8px 12px', fontWeight: 700, border: '1px solid #C8B07B', background: '#FAF6EC' }}>Monthly Salary</td>
+                  <td style={{ padding: '8px 12px', border: '1px solid #C8B07B' }}>
+                    {formatINR(selectedOffer.monthlySalary)}/- (Fixed)
+                    {selectedOffer.salaryInWords ? ` — ${selectedOffer.salaryInWords}` : ''}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
 
-              <p style={{ marginTop: 20 }}>
-                Dear <strong>{selectedOffer.candidateName}</strong>,
-              </p>
-
-              <p>
-                We are pleased to offer you the position of <strong>{selectedOffer.designation}</strong> in the <strong>{selectedOffer.department}</strong> department at <strong>Altera Interior</strong>. We were very impressed with your skills and background during the interview process.
-              </p>
-
-              <h4 style={{ color: '#0F172A', margin: '20px 0 10px 0' }}>Summary of Employment Terms:</h4>
-              <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: 20 }}>
-                <tbody>
-                  <tr style={{ background: '#F8FAFC' }}>
-                    <td style={{ padding: 8, fontWeight: 600, border: '1px solid #E2E8F0' }}>Designation</td>
-                    <td style={{ padding: 8, border: '1px solid #E2E8F0' }}>{selectedOffer.designation}</td>
-                  </tr>
-                  <tr>
-                    <td style={{ padding: 8, fontWeight: 600, border: '1px solid #E2E8F0' }}>Expected Joining Date</td>
-                    <td style={{ padding: 8, border: '1px solid #E2E8F0' }}>{new Date(selectedOffer.joiningDate).toLocaleDateString('en-IN')}</td>
-                  </tr>
-                  <tr style={{ background: '#F8FAFC' }}>
-                    <td style={{ padding: 8, fontWeight: 600, border: '1px solid #E2E8F0' }}>Monthly Base Salary</td>
-                    <td style={{ padding: 8, border: '1px solid #E2E8F0' }}>₹{(selectedOffer.monthlySalary || 0).toLocaleString('en-IN')} / month</td>
-                  </tr>
-                  <tr>
-                    <td style={{ padding: 8, fontWeight: 600, border: '1px solid #E2E8F0' }}>Annual CTC</td>
-                    <td style={{ padding: 8, fontWeight: 700, color: '#C8102E', border: '1px solid #E2E8F0' }}>₹{(selectedOffer.annualCTC || 0).toLocaleString('en-IN')} / annum</td>
-                  </tr>
-                  <tr style={{ background: '#F8FAFC' }}>
-                    <td style={{ padding: 8, fontWeight: 600, border: '1px solid #E2E8F0' }}>Work Location</td>
-                    <td style={{ padding: 8, border: '1px solid #E2E8F0' }}>{selectedOffer.workLocation || 'Gurugram, Haryana'}</td>
-                  </tr>
-                </tbody>
-              </table>
-
-              <p style={{ marginTop: 20 }}>
-                We welcome you to the Altera Interior team and look forward to building extraordinary interior spaces together!
+            <div style={{ fontSize: 13, color: '#1A1A1A', lineHeight: 1.55, marginBottom: 16 }}>
+              <p style={{ margin: '0 0 8px 0' }}>Dear {selectedOffer.candidateName},</p>
+              <p style={{ margin: 0 }}>
+                We are pleased to offer you employment with <strong>{selectedOffer.companyName || 'ARU Home Solutions'}</strong> as a/an{' '}
+                <strong>{selectedOffer.designation}</strong>, subject to the following terms and conditions. By accepting this offer, you agree to
+                comply with the Company&apos;s work policies, professional standards, confidentiality requirements and employment terms set out below.
               </p>
             </div>
 
-            {/* RULES & REGULATIONS SECTION */}
-            <div style={{ marginTop: 28, paddingTop: 20, borderTop: '2px solid #E2E8F0' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
-                <h3 style={{ fontSize: 15, fontWeight: 800, color: '#9F0B22', margin: 0, letterSpacing: '0.06em', textTransform: 'uppercase' }}>
-                  RULES & REGULATIONS
-                </h3>
-                <div style={{ flex: 1, height: 2, background: 'linear-gradient(90deg, #9F0B22 0%, #E2E8F0 100%)' }} />
-              </div>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                {(Array.isArray(selectedOffer.rulesAndRegulations) && selectedOffer.rulesAndRegulations.length > 0
-                  ? selectedOffer.rulesAndRegulations
-                  : EXACT_15_RULES
-                ).map((rule, idx) => {
-                  const num = rule.ruleNumber || idx + 1;
-                  const title = rule.title || '';
-                  const desc = rule.description || (typeof rule === 'string' ? rule : '');
-                  return (
-                    <div
-                      key={num}
-                      style={{
-                        fontSize: 12,
-                        color: '#334155',
-                        lineHeight: 1.55,
-                        pageBreakInside: 'avoid',
-                        breakInside: 'avoid',
-                        padding: '3px 0',
-                      }}
-                    >
-                      <div style={{ fontWeight: 700, color: '#0F172A', marginBottom: 2, fontSize: 12.5 }}>
-                        {num}. {title}
-                      </div>
-                      <div style={{ color: '#475569' }}>{desc}</div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {(Array.isArray(selectedOffer.rulesAndRegulations) && selectedOffer.rulesAndRegulations.length > 0
+                ? selectedOffer.rulesAndRegulations
+                : getDefaultEmploymentClauses(selectedOffer)
+              ).map((rule, idx) => {
+                const num = rule.ruleNumber || idx + 1;
+                const bullets = Array.isArray(rule.bullets)
+                  ? rule.bullets
+                  : rule.description
+                  ? String(rule.description).split('\n').filter(Boolean)
+                  : [];
+                return (
+                  <div key={num} style={{ fontSize: 12.5, lineHeight: 1.5 }}>
+                    <div style={{ fontWeight: 700, color: '#8A6D1B', fontSize: 13.5, marginBottom: 4 }}>
+                      {num}. {rule.title}
                     </div>
-                  );
-                })}
+                    <ul style={{ margin: 0, paddingLeft: 20 }}>
+                      {bullets.map((b, bi) => (
+                        <li key={bi} style={{ marginBottom: 3 }} dangerouslySetInnerHTML={{ __html: b }} />
+                      ))}
+                    </ul>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Side-by-Side Signature Section */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 24, marginTop: 28, paddingTop: 16, borderTop: '1.5px solid #C8B07B' }}>
+              <div style={{ width: '48%', fontSize: 12.5, lineHeight: 2 }}>
+                <div style={{ fontWeight: 700, marginBottom: 10 }}>For {selectedOffer.companyName || 'ARU Home Solutions'}</div>
+                <div>
+                  Authorized Signatory:{' '}
+                  {selectedOffer.authorizedSignature ? (
+                    <img src={selectedOffer.authorizedSignature} alt="Signature" style={{ maxHeight: 40, verticalAlign: 'middle' }} />
+                  ) : (
+                    '____________________'
+                  )}
+                </div>
+                <div>Name: {selectedOffer.authorizedSignatoryName || '_________________________'}</div>
+                <div>Designation: {selectedOffer.authorizedSignatoryDesignation || '____________________'}</div>
+                <div>Date: {formatDate(selectedOffer.offerLetterDate)}</div>
+                <div>
+                  Company Seal:{' '}
+                  {selectedOffer.companySeal ? (
+                    <img src={selectedOffer.companySeal} alt="Seal" style={{ maxHeight: 50, verticalAlign: 'middle' }} />
+                  ) : (
+                    '_____________________'
+                  )}
+                </div>
+              </div>
+              <div style={{ width: '48%', fontSize: 12.5, lineHeight: 2 }}>
+                <div style={{ fontWeight: 700, marginBottom: 10 }}>Employee Acceptance</div>
+                <div>Employee Signature: ____________________</div>
+                <div>Employee Name: {selectedOffer.candidateName}</div>
+                <div>Date: {selectedOffer.acceptedAt ? formatDate(selectedOffer.acceptedAt) : '_________________________'}</div>
               </div>
             </div>
 
-            {/* Signatures */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 40, paddingTop: 20, borderTop: '1px solid #E2E8F0', pageBreakInside: 'avoid', breakInside: 'avoid' }}>
-              <div>
-                <div style={{ fontWeight: 700, color: '#0F172A' }}>Authorized Signatory</div>
-                <div style={{ fontSize: 12, color: '#64748B' }}>Altera Interior HR Team</div>
-              </div>
-              <div style={{ textAlign: 'right' }}>
-                <div style={{ fontWeight: 700, color: '#0F172A' }}>Candidate Acceptance</div>
-                <div style={{ fontSize: 12, color: '#64748B' }}>{selectedOffer.candidateName}</div>
-              </div>
+            {/* Footer Preview */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 24, paddingTop: 8, borderTop: '1px solid #C8B07B', fontSize: 11, color: '#716B60' }}>
+              <span>{selectedOffer.companyName || 'ARU Home Solutions'} • Offer Letter &amp; Employment Terms</span>
+              <span>{selectedOffer.offerLetterNumber}</span>
             </div>
           </div>
         </div>
@@ -644,7 +808,7 @@ export default function AdminOfferLettersPage({ subRoute = 'list', offerLetterId
                   <tbody>
                     {filtered.map((o) => (
                       <tr key={o._id} style={styles.tr}>
-                        <td style={{ ...styles.td, fontWeight: 700, color: '#9F0B22' }}>
+                        <td style={{ ...styles.td, fontWeight: 700, color: '#A77B16' }}>
                           <div>{o.offerLetterNumber}</div>
                           {o.pdfDriveFileId ? (
                             <span style={{ display: 'inline-block', marginTop: 3, fontSize: 10, padding: '2px 6px', borderRadius: 4, background: '#DCFCE7', color: '#15803D', fontWeight: 700 }}>
@@ -660,7 +824,7 @@ export default function AdminOfferLettersPage({ subRoute = 'list', offerLetterId
                         <td style={styles.td}>{new Date(o.joiningDate).toLocaleDateString('en-IN')}</td>
                         <td style={{ ...styles.td, fontWeight: 700 }}>₹{(o.annualCTC || 0).toLocaleString('en-IN')}</td>
                         <td style={styles.td}>
-                          <span style={{ padding: '3px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700, background: o.status === 'ACCEPTED' ? '#DCFCE7' : '#EFF6FF', color: o.status === 'ACCEPTED' ? '#15803D' : '#9F0B22' }}>
+                          <span style={{ padding: '3px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700, background: o.status === 'ACCEPTED' ? '#DCFCE7' : '#FBF4E3', color: o.status === 'ACCEPTED' ? '#15803D' : '#A77B16' }}>
                             {o.status || 'GENERATED'}
                           </span>
                         </td>
@@ -669,10 +833,10 @@ export default function AdminOfferLettersPage({ subRoute = 'list', offerLetterId
                             <button onClick={() => navigate(`${basePath}/${o._id}`)} style={styles.actionBtn} title="View / PDF">
                               👁️ View
                             </button>
-                            <button onClick={() => handleSendEmail(o._id)} style={{ ...styles.actionBtn, color: '#7A131A' }} title="Send Email">
+                            <button onClick={() => handleSendEmail(o._id)} style={{ ...styles.actionBtn, color: '#A77B16' }} title="Send Email">
                               ✉️ Email
                             </button>
-                            <button onClick={() => handleOpenQuickEdit(o)} style={{ ...styles.actionBtn, color: '#0284C7' }} title="Edit Offer Letter">
+                            <button onClick={() => handleOpenQuickEdit(o)} style={{ ...styles.actionBtn, color: '#C49A32' }} title="Edit Offer Letter">
                               ✏️ Edit
                             </button>
                             <button onClick={() => setDeleteModal({ isOpen: true, item: o, loading: false })} style={{ ...styles.actionBtn, color: '#DC2626' }} title="Delete Offer Letter">
@@ -930,7 +1094,7 @@ const styles = {
   controlsBar: { display: 'flex', justifyContent: 'space-between', gap: 14, marginBottom: 20, flexWrap: 'wrap' },
   searchInput: { padding: '9px 14px', borderRadius: 8, border: '1px solid #CBD5E1', fontSize: 13, minWidth: 260, outline: 'none' },
   select: { padding: '9px 12px', borderRadius: 8, border: '1px solid #CBD5E1', fontSize: 13, background: '#FFFFFF', outline: 'none' },
-  primaryBtn: { background: '#C8102E', color: '#FFFFFF', border: 'none', padding: '10px 18px', borderRadius: 8, fontWeight: 600, fontSize: 13, cursor: 'pointer' },
+  primaryBtn: { background: '#C49A32', color: '#FFFFFF', border: 'none', padding: '10px 18px', borderRadius: 8, fontWeight: 600, fontSize: 13, cursor: 'pointer' },
   secondaryBtn: { background: '#FFFFFF', color: '#475569', border: '1px solid #CBD5E1', padding: '9px 16px', borderRadius: 8, fontWeight: 600, fontSize: 13, cursor: 'pointer' },
   tableCard: { background: '#FFFFFF', borderRadius: 12, border: '1px solid #E2E8F0', overflow: 'hidden' },
   table: { width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: 13 },
@@ -938,7 +1102,7 @@ const styles = {
   th: { padding: '12px 14px', fontSize: 11, fontWeight: 700, color: '#64748B', textTransform: 'uppercase' },
   tr: { borderBottom: '1px solid #F1F5F9' },
   td: { padding: '14px', color: '#334155' },
-  actionBtn: { padding: '5px 10px', borderRadius: 6, border: '1px solid #CBD5E1', background: '#FFFFFF', fontSize: 12, fontWeight: 600, cursor: 'pointer', color: '#C8102E' },
+  actionBtn: { padding: '5px 10px', borderRadius: 6, border: '1px solid #CBD5E1', background: '#FFFFFF', fontSize: 12, fontWeight: 600, cursor: 'pointer', color: '#C49A32' },
   cardForm: { background: '#FFFFFF', borderRadius: 12, padding: 28, border: '1px solid #E2E8F0' },
   formTitle: { fontSize: 20, fontWeight: 800, color: '#0F172A', margin: 0 },
   field: { display: 'flex', flexDirection: 'column', gap: 6 },

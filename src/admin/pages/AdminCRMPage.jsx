@@ -140,18 +140,34 @@ export default function AdminCRMPage({ activeTab = 'leads', leadId = null }) {
     }
   };
 
+  const CRM_STAGES = [
+    'New Lead',
+    'Contacted',
+    'Qualified',
+    'Consultation',
+    'Site Visit',
+    'Design',
+    'Quotation',
+    'Negotiation',
+    'Approved',
+    'Converted',
+    'Not Converted',
+  ];
+
+  const getLeadStage = (l) => l.stage || l.statusLabel || l.status || 'New Lead';
+
   const filteredLeads = leads.filter((l) => {
     const matchSearch =
       (l.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
       (l.phone || '').includes(searchTerm) ||
       (l.email || '').toLowerCase().includes(searchTerm.toLowerCase());
-    const matchStatus = statusFilter === 'ALL' || l.status === statusFilter;
+    const matchStatus = statusFilter === 'ALL' || getLeadStage(l) === statusFilter;
     return matchSearch && matchStatus;
   });
 
-  const newLeadsCount = leads.filter((l) => l.status === 'New Lead').length;
-  const inProgressCount = leads.filter((l) => ['Contacted', 'Consultation', 'Design'].includes(l.status)).length;
-  const convertedCount = leads.filter((l) => l.status === 'Converted').length;
+  const newLeadsCount = leads.filter((l) => getLeadStage(l) === 'New Lead').length;
+  const inProgressCount = leads.filter((l) => ['Contacted', 'Qualified', 'Consultation', 'Site Visit', 'Design', 'Quotation', 'Negotiation', 'Approved'].includes(getLeadStage(l))).length;
+  const convertedCount = leads.filter((l) => getLeadStage(l) === 'Converted').length;
 
   if (!loading && !hasAnyCrmAccess) {
     return (
@@ -179,10 +195,10 @@ export default function AdminCRMPage({ activeTab = 'leads', leadId = null }) {
 
       {/* KPI Cards */}
       <div style={styles.summaryStrip}>
-        <SummaryBox label="Total Pipeline Leads" val={leads.length} color="#C8102E" />
-        <SummaryBox label="New Inquiries" val={newLeadsCount} color="#7A131A" />
+        <SummaryBox label="Total Pipeline Leads" val={leads.length} color="#C49A32" />
+        <SummaryBox label="New Inquiries" val={newLeadsCount} color="#A77B16" />
         <SummaryBox label="In Discussion / Design" val={inProgressCount} color="#F59E0B" />
-        <SummaryBox label="Converted Clients" val={convertedCount} color="#7A131A" />
+        <SummaryBox label="Converted Clients" val={convertedCount} color="#A77B16" />
       </div>
 
       {/* Detail View Sub-route */}
@@ -215,6 +231,92 @@ export default function AdminCRMPage({ activeTab = 'leads', leadId = null }) {
       {/* Main Pipeline Table */}
       {!leadId && (
         <div>
+          {/* 11-Stage Pipeline Pill Bar */}
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: 8,
+              padding: '12px 14px',
+              marginBottom: 16,
+              background: '#FFFFFF',
+              borderRadius: 12,
+              border: '1px solid #E9E1D0',
+              boxShadow: '0 2px 8px rgba(41, 41, 41, 0.04)',
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setStatusFilter('ALL')}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 8,
+                padding: '7px 13px',
+                borderRadius: 10,
+                fontSize: 12.5,
+                fontWeight: 700,
+                cursor: 'pointer',
+                border: statusFilter === 'ALL' ? '1px solid #A77B16' : '1px solid #E9E1D0',
+                background: statusFilter === 'ALL' ? 'linear-gradient(135deg, #C49A32 0%, #A77B16 100%)' : '#FFFDF7',
+                color: statusFilter === 'ALL' ? '#FFFFFF' : '#292929',
+              }}
+            >
+              <span>All Stages</span>
+              <span
+                style={{
+                  padding: '2px 7px',
+                  borderRadius: 999,
+                  fontSize: 11,
+                  fontWeight: 700,
+                  background: statusFilter === 'ALL' ? 'rgba(255,255,255,0.22)' : '#FBF4E3',
+                  color: statusFilter === 'ALL' ? '#FFFFFF' : '#716B60',
+                }}
+              >
+                {leads.length}
+              </span>
+            </button>
+
+            {CRM_STAGES.map((stage, idx) => {
+              const active = statusFilter === stage;
+              const cnt = leads.filter((l) => getLeadStage(l) === stage).length;
+              return (
+                <button
+                  key={stage}
+                  type="button"
+                  onClick={() => setStatusFilter(stage)}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    padding: '7px 12px',
+                    borderRadius: 10,
+                    fontSize: 12.5,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    border: active ? '1px solid #A77B16' : '1px solid #E9E1D0',
+                    background: active ? 'linear-gradient(135deg, #C49A32 0%, #A77B16 100%)' : '#FFFDF7',
+                    color: active ? '#FFFFFF' : '#292929',
+                  }}
+                >
+                  <span>{idx + 1}. {stage}</span>
+                  <span
+                    style={{
+                      padding: '2px 7px',
+                      borderRadius: 999,
+                      fontSize: 11,
+                      fontWeight: 700,
+                      background: active ? 'rgba(255,255,255,0.22)' : '#FBF4E3',
+                      color: active ? '#FFFFFF' : '#716B60',
+                    }}
+                  >
+                    {cnt}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
           {/* Controls Bar */}
           <div style={styles.controlsBar}>
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', flex: 1 }}>
@@ -227,12 +329,9 @@ export default function AdminCRMPage({ activeTab = 'leads', leadId = null }) {
               />
               <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} style={styles.select}>
                 <option value="ALL">Status: ALL</option>
-                <option value="New Lead">New Lead</option>
-                <option value="Contacted">Contacted</option>
-                <option value="Consultation">Consultation</option>
-                <option value="Design">Design</option>
-                <option value="Converted">Converted</option>
-                <option value="Lost">Lost</option>
+                {CRM_STAGES.map((s) => (
+                  <option key={s} value={s}>{s}</option>
+                ))}
               </select>
             </div>
 
@@ -304,8 +403,8 @@ export default function AdminCRMPage({ activeTab = 'leads', leadId = null }) {
                               border: '1px solid #CBD5E1',
                               cursor: canEditLead ? 'pointer' : 'not-allowed',
                               opacity: canEditLead ? 1 : 0.7,
-                              background: lead.status === 'Converted' ? '#DCFCE7' : lead.status === 'New Lead' ? '#EFF6FF' : '#FEF3C7',
-                              color: lead.status === 'Converted' ? '#15803D' : lead.status === 'New Lead' ? '#9F0B22' : '#B45309'
+                              background: lead.status === 'Converted' ? '#DCFCE7' : lead.status === 'New Lead' ? '#FBF4E3' : '#FEF3C7',
+                              color: lead.status === 'Converted' ? '#15803D' : lead.status === 'New Lead' ? '#A77B16' : '#B45309'
                             }}
                           >
                             <option value="New Lead">New Lead</option>
@@ -412,12 +511,12 @@ function Box({ label, val }) {
 const styles = {
   tabHeader: { display: 'flex', gap: 8, marginBottom: 20 },
   tabBtn: { padding: '10px 18px', borderRadius: 8, border: '1px solid #CBD5E1', background: '#FFFFFF', color: '#475569', fontWeight: 600, fontSize: 13, cursor: 'pointer' },
-  tabBtnActive: { background: '#C8102E', color: '#FFFFFF', borderColor: '#C8102E' },
+  tabBtnActive: { background: '#C49A32', color: '#FFFFFF', borderColor: '#C49A32' },
   summaryStrip: { display: 'flex', gap: 14, flexWrap: 'wrap', marginBottom: 20 },
   controlsBar: { display: 'flex', justifyContent: 'space-between', gap: 14, marginBottom: 20, flexWrap: 'wrap' },
   searchInput: { padding: '9px 14px', borderRadius: 8, border: '1px solid #CBD5E1', fontSize: 13, minWidth: 260, outline: 'none' },
   select: { padding: '9px 12px', borderRadius: 8, border: '1px solid #CBD5E1', fontSize: 13, background: '#FFFFFF', outline: 'none' },
-  primaryBtn: { background: '#C8102E', color: '#FFFFFF', border: 'none', padding: '10px 18px', borderRadius: 8, fontWeight: 600, fontSize: 13, cursor: 'pointer' },
+  primaryBtn: { background: '#C49A32', color: '#FFFFFF', border: 'none', padding: '10px 18px', borderRadius: 8, fontWeight: 600, fontSize: 13, cursor: 'pointer' },
   secondaryBtn: { background: '#FFFFFF', color: '#475569', border: '1px solid #CBD5E1', padding: '9px 16px', borderRadius: 8, fontWeight: 600, fontSize: 13, cursor: 'pointer' },
   tableCard: { background: '#FFFFFF', borderRadius: 12, border: '1px solid #E2E8F0', overflow: 'hidden' },
   table: { width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: 13 },
@@ -425,7 +524,7 @@ const styles = {
   th: { padding: '12px 14px', fontSize: 11, fontWeight: 700, color: '#64748B', textTransform: 'uppercase' },
   tr: { borderBottom: '1px solid #F1F5F9' },
   td: { padding: '14px', color: '#334155' },
-  actionBtn: { padding: '5px 10px', borderRadius: 6, border: '1px solid #CBD5E1', background: '#FFFFFF', fontSize: 12, fontWeight: 600, cursor: 'pointer', color: '#C8102E' },
+  actionBtn: { padding: '5px 10px', borderRadius: 6, border: '1px solid #CBD5E1', background: '#FFFFFF', fontSize: 12, fontWeight: 600, cursor: 'pointer', color: '#C49A32' },
   cardForm: { background: '#FFFFFF', borderRadius: 12, padding: 28, border: '1px solid #E2E8F0' },
   formTitle: { fontSize: 20, fontWeight: 800, color: '#0F172A', margin: 0 },
   modalOverlay: { position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.6)', backdropFilter: 'blur(3px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 },

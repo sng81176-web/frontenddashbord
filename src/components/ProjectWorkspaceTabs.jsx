@@ -96,7 +96,7 @@ export function ProjectOverviewTab({ project, onEditProject }) {
         <ProjectCoverThumbnail image={project.image} name={project.name} height={200} />
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 14 }}>
           <div>
-            <span style={{ fontSize: 11, fontWeight: 700, color: "#9F0B22" }}>{project.projectId}</span>
+            <span style={{ fontSize: 11, fontWeight: 700, color: "#A77B16" }}>{project.projectId}</span>
             <h3 style={{ margin: "2px 0 0", fontSize: 18, fontWeight: 800, color: "#0F172A" }}>{project.name}</h3>
           </div>
           <button type="button" className="btn btn-primary btn-sm" onClick={onEditProject}>
@@ -124,10 +124,10 @@ export function ProjectOverviewTab({ project, onEditProject }) {
         <div>
           <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, marginBottom: 6 }}>
             <span>Dynamic Task Progress</span>
-            <strong style={{ color: "#9F0B22" }}>{project.progress || 0}%</strong>
+            <strong style={{ color: "#A77B16" }}>{project.progress || 0}%</strong>
           </div>
           <div style={{ width: "100%", height: 10, background: "#E2E8F0", borderRadius: 6, overflow: "hidden" }}>
-            <div style={{ width: `${project.progress || 0}%`, height: "100%", background: "#9F0B22" }} />
+            <div style={{ width: `${project.progress || 0}%`, height: "100%", background: "#A77B16" }} />
           </div>
           <div style={{ fontSize: 11.5, color: "#64748B", marginTop: 6 }}>
             Tasks: {project.tasksCount?.completed || 0} completed / {project.tasksCount?.total || project.tasks || 0} total
@@ -144,8 +144,8 @@ export function ProjectOverviewTab({ project, onEditProject }) {
             <div style={{ fontSize: 16, fontWeight: 800, color: "#15803D", marginTop: 4 }}>{formatCurrency(paymentsReceived)}</div>
           </div>
           <div style={{ padding: 12, borderRadius: 8, background: "#FFF1F2", border: "1px solid #FECDD3" }}>
-            <div style={{ fontSize: 11, color: "#9F0B22" }}>Pending Balance</div>
-            <div style={{ fontSize: 16, fontWeight: 800, color: "#9F0B22", marginTop: 4 }}>{formatCurrency(pendingBalance)}</div>
+            <div style={{ fontSize: 11, color: "#A77B16" }}>Pending Balance</div>
+            <div style={{ fontSize: 16, fontWeight: 800, color: "#A77B16", marginTop: 4 }}>{formatCurrency(pendingBalance)}</div>
           </div>
         </div>
 
@@ -487,7 +487,7 @@ export function ProjectIssuesTimelineAttendanceTabs({ mode, project, issues, tim
             {timeline.map((item) => (
               <div key={item._id} style={{ paddingBottom: 10, borderBottom: "1px solid #F1F5F9" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12 }}>
-                  <strong style={{ color: "#9F0B22" }}>{item.action}</strong>
+                  <strong style={{ color: "#A77B16" }}>{item.action}</strong>
                   <span style={{ color: "#64748B" }}>{new Date(item.createdAt).toLocaleString("en-IN")}</span>
                 </div>
                 <div style={{ fontSize: 13, color: "#0F172A", marginTop: 2 }}>{item.description}</div>

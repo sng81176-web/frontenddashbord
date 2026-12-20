@@ -45,7 +45,7 @@ export default function AttendancePage() {
 
   // Geofence Config State
   const [geofenceConfig, setGeofenceConfig] = useState({
-    officeName: "Altera Interior HQ",
+    officeName: "ARU HOME SOLUTIONS HQ",
     officeAddress: "Sector 62, Noida, Uttar Pradesh 201309",
     latitude: 28.628,
     longitude: 77.3649,
@@ -461,7 +461,7 @@ export default function AttendancePage() {
                 ✅
               </div>
               <div>
-                <div style={{ ...styles.kpiNum, color: "#7A131A" }}>
+                <div style={{ ...styles.kpiNum, color: "#A77B16" }}>
                   {stats.present}
                 </div>
                 <div style={styles.kpiLabel}>Present On-Duty</div>
@@ -493,7 +493,7 @@ export default function AttendancePage() {
                 🌓
               </div>
               <div>
-                <div style={{ ...styles.kpiNum, color: "#0284C7" }}>
+                <div style={{ ...styles.kpiNum, color: "#C49A32" }}>
                   {stats.halfDay || 0}
                 </div>
                 <div style={styles.kpiLabel}>Half Day / Leave ({stats.leave || 0})</div>
@@ -637,7 +637,7 @@ export default function AttendancePage() {
                   width: 38,
                   height: 38,
                   border: "3px solid #E8E3DA",
-                  borderTopColor: "#9F0B22",
+                  borderTopColor: "#A77B16",
                   borderRadius: "50%",
                   animation: "spin 0.7s linear infinite",
                 }}
@@ -667,7 +667,6 @@ export default function AttendancePage() {
                       <th>Check-in Selfie</th>
                       <th>Check-out Selfie</th>
                       <th>Hours</th>
-                      <th>Bike Info</th>
                       <th>Attendance Status</th>
                       <th>Source &amp; Marked By</th>
                       <th>GPS Geofence</th>
@@ -844,25 +843,6 @@ export default function AttendancePage() {
                             </div>
                           </td>
 
-                          {/* Bike Info */}
-                          <td>
-                            {emp.bikeNumber ? (
-                              <div style={{ fontSize: 11 }}>
-                                <div style={{ fontWeight: 600 }}>
-                                  🏍 {emp.bikeNumber}
-                                </div>
-                                <div style={{ color: "#6F6960" }}>
-                                  S: {emp.startBikeReading || "-"} | E:{" "}
-                                  {emp.endBikeReading || "-"}
-                                </div>
-                              </div>
-                            ) : (
-                              <span style={{ color: "#9E978C", fontSize: 12 }}>
-                                —
-                              </span>
-                            )}
-                          </td>
-
                           {/* Attendance Status */}
                           <td>
                             <span style={getAttendanceStatusStyle(emp.status)}>
@@ -948,7 +928,7 @@ export default function AttendancePage() {
                             <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
                               <button
                                 className="btn btn-secondary btn-sm"
-                                style={{ ...styles.inspectBtn, color: '#0284C7', fontWeight: 600 }}
+                                style={{ ...styles.inspectBtn, color: '#C49A32', fontWeight: 600 }}
                                 onClick={() => handleOpenEditAttendance(emp)}
                                 title="Edit Attendance Record"
                               >
@@ -1033,7 +1013,7 @@ export default function AttendancePage() {
                   width: 38,
                   height: 38,
                   border: "3px solid #E8E3DA",
-                  borderTopColor: "#9F0B22",
+                  borderTopColor: "#A77B16",
                   borderRadius: "50%",
                   animation: "spin 0.7s linear infinite",
                 }}
@@ -1051,7 +1031,7 @@ export default function AttendancePage() {
               <div className="card" style={styles.monthlyKpiCard}>
                 <div style={styles.monthlyKpiIcon}>📅</div>
                 <div style={styles.monthlyKpiLabel}>Total Present Days</div>
-                <div style={{ ...styles.monthlyKpiVal, color: "#7A131A" }}>
+                <div style={{ ...styles.monthlyKpiVal, color: "#A77B16" }}>
                   {monthlyStats.present}
                 </div>
                 <div style={styles.monthlyKpiSub}>
@@ -1085,7 +1065,7 @@ export default function AttendancePage() {
                   🌗
                 </div>
                 <div style={styles.monthlyKpiLabel}>Half Day Sessions</div>
-                <div style={{ ...styles.monthlyKpiVal, color: "#9F0B22" }}>
+                <div style={{ ...styles.monthlyKpiVal, color: "#A77B16" }}>
                   {monthlyStats.halfDay}
                 </div>
                 <div style={styles.monthlyKpiSub}>Under 4 hours logged</div>
@@ -1201,7 +1181,7 @@ export default function AttendancePage() {
                     fontFamily: "'Outfit', sans-serif",
                   }}
                 >
-                  Altera Studio Geofence Boundaries
+                  ARU HOME SOLUTIONS Geofence Boundaries
                 </h3>
                 <p
                   style={{ margin: "3px 0 0", fontSize: 13, color: "#6F6960" }}
@@ -1559,54 +1539,6 @@ export default function AttendancePage() {
                 </div>
               </div>
             </div>
-
-            {/* Bike Info Section in Modal */}
-            {selectedRecord.bikeNumber && (
-              <div
-                style={{
-                  marginTop: 16,
-                  padding: 12,
-                  background: "#F8F9FA",
-                  borderRadius: 8,
-                  border: "1px solid #E2E8F0",
-                }}
-              >
-                <h4
-                  style={{
-                    margin: "0 0 8px",
-                    fontSize: 13,
-                    fontWeight: 700,
-                    color: "#1A1A1E",
-                  }}
-                >
-                  🏍 Bike Tracking Information
-                </h4>
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "1fr 1fr 1fr",
-                    gap: 10,
-                    fontSize: 13,
-                  }}
-                >
-                  <div>
-                    <strong>Bike Number:</strong> {selectedRecord.bikeNumber}
-                  </div>
-                  <div>
-                    <strong>Start Reading:</strong>{" "}
-                    {selectedRecord.startBikeReading
-                      ? `${selectedRecord.startBikeReading} km`
-                      : "—"}
-                  </div>
-                  <div>
-                    <strong>End Reading:</strong>{" "}
-                    {selectedRecord.endBikeReading
-                      ? `${selectedRecord.endBikeReading} km`
-                      : "—"}
-                  </div>
-                </div>
-              </div>
-            )}
 
             {/* Verification Form */}
             <div style={styles.reviewFormSection}>
@@ -2003,8 +1935,8 @@ function getAttendanceStatusStyle(status) {
     case "HALF_DAY":
       return {
         ...base,
-        background: "#FDF2F4",
-        color: "#9F0B22",
+        background: "#FAF0D7",
+        color: "#A77B16",
         border: "1px solid #FECDD3",
       };
     case "ABSENT":
@@ -2506,8 +2438,8 @@ const styles = {
   timePill: {
     fontSize: 11,
     fontWeight: 700,
-    color: "#9F0B22",
-    background: "#FDF2F4",
+    color: "#A77B16",
+    background: "#FAF0D7",
     padding: "2px 7px",
     borderRadius: 10,
     border: "1px solid #FECDD3",

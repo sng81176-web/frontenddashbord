@@ -39,8 +39,8 @@ export default function AdminLoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
 
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [email, setEmail] = useState(import.meta.env.DEV ? "admin@aruhomesolutions.com" : "");
+  const [password, setPassword] = useState(import.meta.env.DEV ? "Admin@123" : "");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -143,7 +143,7 @@ export default function AdminLoginPage() {
             <label style={styles.label}>Admin Email / Phone / ID</label>
             <input
               type="text"
-              placeholder="e.g. alterakitcheninteriorr@gmail.com"
+              placeholder="e.g. admin@aruhomesolutions.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
@@ -201,7 +201,7 @@ export default function AdminLoginPage() {
               href="/admin/forgot-password"
               style={{
                 fontSize: 13,
-                color: "#9F0B22",
+                color: "#A77B16",
                 textDecoration: "none",
                 fontWeight: 600,
               }}
@@ -216,7 +216,7 @@ export default function AdminLoginPage() {
           <a
             href="/login"
             style={{
-              color: "#2563EB",
+              color: "#C49A32",
               textDecoration: "none",
               fontWeight: 600,
             }}
@@ -280,7 +280,7 @@ const styles = {
     width: 56,
     height: 56,
     borderRadius: 14,
-    background: "linear-gradient(135deg, #9F0B22 0%, #C8102E 100%)",
+    background: "linear-gradient(135deg, #A77B16 0%, #C49A32 100%)",
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
@@ -340,7 +340,7 @@ const styles = {
     marginTop: 8,
     padding: "12px",
     borderRadius: 8,
-    background: "linear-gradient(135deg, #9F0B22 0%, #C8102E 100%)",
+    background: "linear-gradient(135deg, #A77B16 0%, #C49A32 100%)",
     color: "#FFFFFF",
     border: "none",
     fontSize: 14,

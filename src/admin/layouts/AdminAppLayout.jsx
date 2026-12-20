@@ -1,30 +1,63 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
+import {
+  Home,
+  Users,
+  FileText,
+  BadgeCheck,
+  Building2,
+  MapPin,
+  UserCheck,
+  ShieldCheck,
+  CalendarCheck,
+  ClipboardList,
+  FileSignature,
+  Receipt,
+  BarChart3,
+  Settings,
+  Headphones,
+  Bell,
+  ChevronDown,
+  Menu,
+  LogOut,
+  User,
+} from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useConfig } from "../../context/ConfigContext";
+import { ERP_THEME } from "../../constants/theme";
+
+const { colors, shadows } = ERP_THEME;
 
 const ADMIN_NAV_ITEMS = [
-  { to: "/admin/dashboard", label: "Dashboard", key: "dashboard" },
-  { to: "/admin/crm", label: "CRM Pipeline", key: "crm" },
-  { to: "/admin/crm/leads", label: "Leads", key: "crm_leads" },
-  { to: "/admin/crm/clients", label: "Customers", key: "crm_customers", altKey: "crm_clients" },
-  { to: "/admin/crm/followups", label: "Follow-ups", key: "crm_followups" },
-  { to: "/admin/employees", label: "Employees", key: "employees", altKey: "administration" },
-  { to: "/admin/attendance", label: "Attendance", key: "attendance" },
-  { to: "/admin/bike-tracking", label: "Bike Tracking", key: "tracking" },
-  { to: "/admin/payroll", label: "Payroll", key: "payroll", altKey: "salary" },
-  { to: "/admin/tasks", label: "Tasks", key: "tasks" },
-  { to: "/admin/transactions", label: "Transactions", key: "transactions" },
-  { to: "/admin/quotations", label: "Quotations", key: "quotations", altKey: "quotation" },
-  { to: "/admin/offer-letters", label: "Offer Letters", key: "offer_letters", altKey: "offerLetters" },
-  { to: "/admin/reports", label: "Reports", key: "reports" },
-  { to: "/admin/notifications", label: "Notifications", key: "notifications" },
-  { to: "/admin/profile", label: "Profile", key: "profile" },
+  { to: "/admin/dashboard", label: "Dashboard", key: "dashboard", Icon: Home },
+  { to: "/super-admin/admins", label: "Admin Management", key: "admins", superAdminOnly: true, Icon: ShieldCheck },
+  { to: "/admin/crm/leads", label: "Leads", key: "crm_leads", Icon: Users },
+  { to: "/admin/quotations", label: "Quotations", key: "quotations", altKey: "quotation", Icon: FileText },
+  { to: "/admin/crm", label: "CRM", key: "crm", Icon: BadgeCheck },
+  { to: "/admin/tasks", label: "Tasks", key: "tasks", Icon: ClipboardList },
+  { to: "/admin/sites", label: "Site Management", key: "sites", altKey: "crm_customers", Icon: MapPin },
+  { to: "/admin/employees", label: "Employees", key: "employees", altKey: "administration", Icon: UserCheck },
+  { to: "/admin/attendance", label: "Attendance", key: "attendance", Icon: CalendarCheck },
+  { to: "/admin/offer-letters", label: "Offer Letters", key: "offer_letters", altKey: "offerLetters", Icon: FileSignature },
+  { to: "/admin/transactions", label: "Expenses", key: "transactions", Icon: Receipt },
+  { to: "/admin/reports", label: "Reports", key: "reports", Icon: BarChart3 },
+  { to: "/admin/settings", label: "Settings", key: "profile", Icon: Settings },
 ];
 
-export default function AdminAppLayout({ children, title = "Admin Dashboard" }) {
+const DEFAULT_NOTIFICATIONS = [
+  { id: "n1", title: "New Lead Received", time: "2 min ago" },
+  { id: "n2", title: "Quotation #QT-518 Approved", time: "5 min ago" },
+  { id: "n3", title: "Payment Received – ₹2,00,000", time: "18 min ago" },
+];
+
+export default function AdminAppLayout({
+  children,
+  title = "Dashboard",
+  subtitle = "Welcome back! Here's what's happening with your business today.",
+  headerActions = null,
+}) {
   const { user, logout, isSuperAdmin } = useAuth();
-  const { modules, socketConnected } = useConfig();
+  const { modules } = useConfig();
   const navigate = useNavigate();
 
   const [windowWidth, setWindowWidth] = useState(
@@ -32,12 +65,25 @@ export default function AdminAppLayout({ children, title = "Admin Dashboard" }) 
   );
   const [tabletExpanded, setTabletExpanded] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
-  const [searchKeyword, setSearchKeyword] = useState("");
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+
+  const notifRef = useRef(null);
+  const profileRef = useRef(null);
 
   useEffect(() => {
     const handleResize = () => setWindowWidth(window.innerWidth);
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
+  }, []);
+
+  useEffect(() => {
+    const handleOutside = (e) => {
+      if (notifRef.current && !notifRef.current.contains(e.target)) setNotifOpen(false);
+      if (profileRef.current && !profileRef.current.contains(e.target)) setProfileOpen(false);
+    };
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
   }, []);
 
   const isTablet = windowWidth >= 768 && windowWidth < 1200;
@@ -48,17 +94,20 @@ export default function AdminAppLayout({ children, title = "Admin Dashboard" }) 
     const items = [...ADMIN_NAV_ITEMS];
     if (modules && modules.length > 0) {
       modules
-        .filter((m) => m.enabled !== false && m.webVisible !== false)
+        .filter((m) => {
+          if (m.enabled === false || m.webVisible === false) return false;
+          const meta = `${m.id || ""} ${m.label || ""} ${m.webPath || ""}`.toLowerCase();
+          return !meta.includes("bike") && !meta.includes("tracking");
+        })
         .forEach((m) => {
-          const exists = items.some(
-            (it) => it.key === m.id || it.to === m.webPath
-          );
-          if (!exists) {
+          const exists = items.some((it) => it.key === m.id || it.to === m.webPath);
+          if (!exists && m.id !== "attendance" && m.id !== "payroll" && m.id !== "offer_letters" && m.id !== "notifications" && m.id !== "crm_followups") {
             items.push({
               to: m.webPath || `/admin/${m.id}`,
               label: m.label,
               key: m.id,
               allowedRoles: m.allowedRoles,
+              Icon: Building2,
             });
           }
         });
@@ -67,20 +116,15 @@ export default function AdminAppLayout({ children, title = "Admin Dashboard" }) 
   }, [modules]);
 
   const hasPermission = (item) => {
-    if (item.superAdminOnly) {
-      return isSuperAdmin || user?.role === 'SUPER_ADMIN';
-    }
-
-    if (isSuperAdmin || user?.role === 'SUPER_ADMIN') return true;
+    if (item.superAdminOnly) return isSuperAdmin || user?.role === "SUPER_ADMIN";
+    if (isSuperAdmin || user?.role === "SUPER_ADMIN") return true;
 
     if (item.allowedRoles && item.allowedRoles.length > 0) {
-      const uRole = (user?.role || 'EMPLOYEE').toUpperCase();
+      const uRole = (user?.role || "EMPLOYEE").toUpperCase();
       if (!item.allowedRoles.includes(uRole)) return false;
     }
 
-    // Must be actively authorized by Super Admin
-    if (user?.isAdminPanelEnabled !== true || user?.status !== 'ACTIVE') return false;
-
+    if (user?.isAdminPanelEnabled !== true || user?.status !== "ACTIVE") return false;
     if (!user?.permissions || Object.keys(user.permissions).length === 0) return false;
 
     const key = item.key;
@@ -89,52 +133,29 @@ export default function AdminAppLayout({ children, title = "Admin Dashboard" }) 
     const checkKey = (k) => {
       if (!k) return undefined;
       const perm = user.permissions[k];
-      if (typeof perm === 'boolean') return perm;
-      if (typeof perm === 'object' && perm !== null) {
+      if (typeof perm === "boolean") return perm;
+      if (typeof perm === "object" && perm !== null) {
         if (perm.view === false) return false;
         if (perm.view === true) return true;
-        const hasAnyAction = Object.values(perm).some((v) => v === true);
-        if (hasAnyAction) return true;
-        const hasAllFalse = Object.values(perm).every((v) => v === false);
-        if (hasAllFalse) return false;
+        if (Object.values(perm).some((v) => v === true)) return true;
+        if (Object.values(perm).every((v) => v === false)) return false;
       }
       return undefined;
     };
 
-    // Dashboard check: allowed unless explicitly false
-    if (key === 'dashboard') {
-      const p = checkKey('dashboard');
-      return p !== false;
+    if (key === "dashboard") return checkKey("dashboard") !== false;
+    if (key === "profile") return true;
+
+    if (key === "crm_leads") {
+      const p = checkKey("crm_leads");
+      return p !== undefined ? p === true : checkKey("crm") === true;
     }
-
-    // Profile check: always available to authenticated Admin
-    if (key === 'profile') return true;
-
-    // Check specific CRM sub-modules
-    if (key === 'crm_leads') {
-      const p = checkKey('crm_leads');
-      if (p !== undefined) return p === true;
-      return checkKey('crm') === true;
+    if (key === "crm_customers") {
+      const p = checkKey("crm_customers") !== undefined ? checkKey("crm_customers") : checkKey("crm_clients");
+      return p !== undefined ? p === true : checkKey("crm") === true;
     }
+    if (key === "crm") return checkKey("crm") === true;
 
-    if (key === 'crm_customers') {
-      const p = checkKey('crm_customers') !== undefined ? checkKey('crm_customers') : checkKey('crm_clients');
-      if (p !== undefined) return p === true;
-      return checkKey('crm') === true;
-    }
-
-    if (key === 'crm_followups') {
-      const p = checkKey('crm_followups');
-      if (p !== undefined) return p === true;
-      return checkKey('crm') === true;
-    }
-
-    // Master CRM Pipeline item: show only if master 'crm' is true
-    if (key === 'crm') {
-      return checkKey('crm') === true;
-    }
-
-    // Check key and altKey
     const res1 = checkKey(key);
     if (res1 === true) return true;
     if (res1 === false) return false;
@@ -144,8 +165,6 @@ export default function AdminAppLayout({ children, title = "Admin Dashboard" }) 
       if (res2 === true) return true;
       if (res2 === false) return false;
     }
-
-    // STRICT: If not explicitly granted by Super Admin, DO NOT show in sidebar
     return false;
   };
 
@@ -154,23 +173,13 @@ export default function AdminAppLayout({ children, title = "Admin Dashboard" }) 
   const handleLogout = () => {
     if (window.confirm("Are you sure you want to sign out from Admin Portal?")) {
       logout();
-      navigate('/admin/login');
+      navigate("/admin/login");
     }
   };
 
-  const todayFormatted = new Intl.DateTimeFormat("en-IN", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }).format(new Date());
-
   const toggleHamburger = () => {
-    if (isMobile) {
-      setMobileDrawerOpen(!mobileDrawerOpen);
-    } else if (isTablet) {
-      setTabletExpanded(!tabletExpanded);
-    }
+    if (isMobile) setMobileDrawerOpen(!mobileDrawerOpen);
+    else if (isTablet) setTabletExpanded(!tabletExpanded);
   };
 
   const closeMobileDrawer = () => {
@@ -183,7 +192,7 @@ export default function AdminAppLayout({ children, title = "Admin Dashboard" }) 
         <div style={styles.overlay} onClick={closeMobileDrawer} />
       )}
 
-      {/* Sidebar matching Super Admin EXACT colors & branding */}
+      {/* Left Vertical Sidebar */}
       <aside
         style={{
           ...styles.sidebar,
@@ -196,189 +205,217 @@ export default function AdminAppLayout({ children, title = "Admin Dashboard" }) 
             : {}),
         }}
       >
-        {/* Brand Header */}
         <div style={{ ...styles.sidebarLogo, ...(isCompactTablet ? styles.sidebarLogoCompact : {}) }}>
           <div style={styles.logoBadge}>
             <img
               src="/company-logo.png"
-              alt="Altera Interior"
+              alt="ARU Home Solutions"
               style={styles.logoImg}
               onError={(e) => {
-                e.target.style.display = 'none';
+                e.target.style.display = "none";
               }}
             />
           </div>
           {!isCompactTablet && (
             <div style={styles.logoTextWrap}>
-              <div style={styles.logoTitle}>Altera Interior</div>
-              <div style={styles.logoSub}>LUXURY INTERIORS • CRM</div>
+              <div style={styles.logoTitle}>{ERP_THEME.brandShort}</div>
+              <div style={styles.logoSub}>{ERP_THEME.tagline}</div>
             </div>
           )}
         </div>
 
-        {!isCompactTablet && (
-          <div style={styles.navSectionLabel}>MANAGEMENT CONSOLE</div>
-        )}
-
         <style>{`
-          .admin-nav-link {
+          .erp-nav-link {
             display: flex;
             align-items: center;
-            gap: 12px;
-            padding: 11px 14px;
-            color: #9EA2AE;
-            font-weight: 500;
+            gap: 11px;
+            padding: 10px 14px;
+            color: ${colors.textSecondary};
+            font-weight: 600;
             font-size: 13.5px;
             border-radius: 10px;
             text-decoration: none;
-            transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-            position: relative;
+            transition: all 0.18s ease;
           }
-          .admin-nav-link:hover {
-            background: rgba(200, 16, 46, 0.1) !important;
-            color: #FFB3C6 !important;
+          .erp-nav-link:hover {
+            background: ${colors.goldPale} !important;
+            color: ${colors.textPrimary} !important;
           }
-          .admin-nav-link.active {
-            color: #FFFFFF !important;
-            background: linear-gradient(135deg, #9F0B22 0%, #C8102E 100%) !important;
-            font-weight: 600 !important;
-            box-shadow: 0 6px 18px rgba(159, 11, 34, 0.35) !important;
+          .erp-nav-link.active {
+            color: ${colors.textPrimary} !important;
+            background: linear-gradient(135deg, ${colors.goldLight} 0%, #E7BE5D 100%) !important;
+            font-weight: 700 !important;
+            box-shadow: ${shadows.activePill} !important;
           }
-          .admin-nav-link-compact {
+          .erp-nav-link-compact {
             justify-content: center;
-            padding: 12px 10px;
+            padding: 11px 8px;
           }
         `}</style>
-        <nav style={{ ...styles.nav, ...(isCompactTablet ? { padding: "12px 6px" } : {}) }}>
-          {filteredNavItems.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              title={isCompactTablet ? item.label : undefined}
-              onClick={closeMobileDrawer}
-              className={({ isActive }) => 
-                `admin-nav-link ${isActive ? 'active' : ''} ${isCompactTablet ? 'admin-nav-link-compact' : ''}`
-              }
-            >
-              {!isCompactTablet && <span style={styles.navLabel}>{item.label}</span>}
-              {isCompactTablet && <span style={styles.navLabel}>{item.label.slice(0, 3)}</span>}
-            </NavLink>
-          ))}
 
-          <button
-            onClick={() => {
-              closeMobileDrawer();
-              handleLogout();
-            }}
-            title={isCompactTablet ? "Sign Out" : undefined}
-            style={{
-              ...styles.navLink,
-              ...(isCompactTablet ? styles.navLinkCompact : {}),
-              background: "transparent",
-              border: "none",
-              width: "100%",
-              textAlign: isCompactTablet ? "center" : "left",
-              cursor: "pointer",
-              marginTop: 6,
-            }}
-          >
-            {!isCompactTablet && <span style={styles.navLabel}>Logout</span>}
-            {isCompactTablet && <span style={styles.navLabel}>Out</span>}
-          </button>
+        <nav style={{ ...styles.nav, ...(isCompactTablet ? { padding: "12px 6px" } : {}) }}>
+          {filteredNavItems.map((item) => {
+            const IconComp = item.Icon || Home;
+            return (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                title={isCompactTablet ? item.label : undefined}
+                onClick={closeMobileDrawer}
+                className={({ isActive }) =>
+                  `erp-nav-link ${isActive ? "active" : ""} ${isCompactTablet ? "erp-nav-link-compact" : ""}`
+                }
+              >
+                <IconComp size={17} strokeWidth={2.1} color={colors.goldDark} style={{ flexShrink: 0 }} />
+                {!isCompactTablet && <span style={styles.navLabel}>{item.label}</span>}
+              </NavLink>
+            );
+          })}
         </nav>
 
-        <div style={{ ...styles.sidebarFooter, ...(isCompactTablet ? styles.sidebarFooterCompact : {}) }}>
-          <div style={{ ...styles.userInfo, ...(isCompactTablet ? { justifyContent: "center" } : {}) }}>
-            {!isCompactTablet && (
-              <div style={styles.userDetails}>
-                <div style={styles.userName}>{user?.name || "Administrator"}</div>
-                <div style={styles.userRole}>
-                  <span style={styles.roleDot} />
-                  {user?.role || "ADMIN"}
+        {/* Bottom Need Help? Support Card */}
+        {!isCompactTablet && (
+          <div style={styles.sidebarFooter}>
+            <div style={styles.supportCard}>
+              <div style={styles.supportIcon}>
+                <Headphones size={18} color={colors.goldDark} />
+              </div>
+              <div>
+                <div style={{ fontSize: 12, fontWeight: 700, color: colors.textPrimary }}>Need Help?</div>
+                <div style={{ fontSize: 11, color: colors.textMuted }}>Call Support</div>
+                <div style={{ fontSize: 11.5, fontWeight: 700, color: colors.goldDark, marginTop: 1 }}>
+                  {ERP_THEME.supportPhone}
                 </div>
               </div>
-            )}
+            </div>
           </div>
-          {!isCompactTablet && (
-            <button style={styles.logoutBtn} onClick={handleLogout}>
-              <span>Sign Out</span>
-            </button>
-          )}
-        </div>
+        )}
       </aside>
 
-      {/* Main Content Area */}
+      {/* Main Content */}
       <div style={styles.main}>
         <header style={styles.header}>
           <div style={styles.headerLeft}>
-            <button
-              style={styles.hamburger}
-              onClick={toggleHamburger}
-              aria-label="Toggle navigation"
-            >
-              Menu
-            </button>
+            {(isMobile || isTablet) && (
+              <button style={styles.hamburger} onClick={toggleHamburger} aria-label="Toggle navigation">
+                <Menu size={18} color={colors.textPrimary} />
+              </button>
+            )}
             <div>
-              <div style={styles.headerBreadcrumb}>
-                Altera Interior • Management Portal
-              </div>
               <h1 style={styles.pageTitle}>{title}</h1>
+              <div style={styles.headerSubtitle}>{subtitle}</div>
             </div>
-          </div>
-
-          <div style={styles.searchBox}>
-            <input
-              type="text"
-              placeholder="Search leads, clients, quotations, team..."
-              value={searchKeyword}
-              onChange={(e) => setSearchKeyword(e.target.value)}
-              style={styles.searchInput}
-            />
           </div>
 
           <div style={styles.headerRight}>
-            <div
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 6,
-                padding: "6px 12px",
-                borderRadius: 20,
-                fontSize: 12,
-                fontWeight: 700,
-                background: socketConnected ? "#DCFCE7" : "#FEF3C7",
-                color: socketConnected ? "#15803D" : "#B45309",
-                border: socketConnected ? "1px solid #BBF7D0" : "1px solid #FDE68A",
-              }}
-              title={socketConnected ? "Real-time synchronization connected with Mobile & Database" : "Reconnecting to synchronization server..."}
-            >
-              <span
-                style={{
-                  width: 7,
-                  height: 7,
-                  borderRadius: "50%",
-                  background: socketConnected ? "#22C55E" : "#F59E0B",
+            {headerActions}
+
+            {/* Notification Bell Dropdown */}
+            <div ref={notifRef} style={{ position: "relative" }}>
+              <button
+                onClick={() => {
+                  setNotifOpen((p) => !p);
+                  setProfileOpen(false);
                 }}
-              />
-              <span>{socketConnected ? "Live Synced" : "Connecting..."}</span>
+                style={styles.iconBtn}
+                title="Notifications"
+                aria-label="Notifications"
+              >
+                <Bell size={17} color={colors.textPrimary} />
+                <span style={styles.notifBadge}>3</span>
+              </button>
+
+              {notifOpen && (
+                <div style={styles.dropdownMenu}>
+                  <div style={styles.dropdownHeader}>Notifications</div>
+                  {DEFAULT_NOTIFICATIONS.map((n) => (
+                    <div
+                      key={n.id}
+                      onClick={() => {
+                        setNotifOpen(false);
+                        navigate("/admin/notifications");
+                      }}
+                      style={styles.dropdownItem}
+                    >
+                      <div style={{ fontSize: 12.5, fontWeight: 600, color: colors.textPrimary }}>{n.title}</div>
+                      <div style={{ fontSize: 11, color: colors.textMuted }}>{n.time}</div>
+                    </div>
+                  ))}
+                  <div
+                    onClick={() => {
+                      setNotifOpen(false);
+                      navigate("/admin/notifications");
+                    }}
+                    style={styles.dropdownFooterLink}
+                  >
+                    View all notifications
+                  </div>
+                </div>
+              )}
             </div>
 
-            <div style={styles.dateBadge}>
-              <span>{todayFormatted}</span>
-            </div>
-
-            <div style={styles.userPill}>
-              <div style={styles.userPillInfo}>
+            {/* Admin Profile Picture & Dropdown */}
+            <div ref={profileRef} style={{ position: "relative" }}>
+              <button
+                onClick={() => {
+                  setProfileOpen((p) => !p);
+                  setNotifOpen(false);
+                }}
+                style={styles.userPill}
+              >
+                <div style={styles.avatarCircle}>
+                  {(user?.name || "A").slice(0, 1).toUpperCase()}
+                </div>
                 <span style={styles.userPillName}>{user?.name || "Admin"}</span>
-                <span style={styles.userPillStatus}>Online</span>
-              </div>
+                <ChevronDown size={14} color={colors.textSecondary} />
+              </button>
+
+              {profileOpen && (
+                <div style={{ ...styles.dropdownMenu, width: 190 }}>
+                  <div
+                    onClick={() => {
+                      setProfileOpen(false);
+                      navigate("/admin/profile");
+                    }}
+                    style={{ ...styles.dropdownItem, display: "flex", alignItems: "center", gap: 8 }}
+                  >
+                    <User size={14} color={colors.goldDark} />
+                    <span style={{ fontSize: 13, fontWeight: 600 }}>My Profile</span>
+                  </div>
+                  <div
+                    onClick={() => {
+                      setProfileOpen(false);
+                      navigate("/admin/settings");
+                    }}
+                    style={{ ...styles.dropdownItem, display: "flex", alignItems: "center", gap: 8 }}
+                  >
+                    <Settings size={14} color={colors.goldDark} />
+                    <span style={{ fontSize: 13, fontWeight: 600 }}>Settings</span>
+                  </div>
+                  <div
+                    onClick={() => {
+                      setProfileOpen(false);
+                      handleLogout();
+                    }}
+                    style={{
+                      ...styles.dropdownItem,
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 8,
+                      color: colors.danger,
+                      borderTop: `1px solid ${colors.borderSoft}`,
+                    }}
+                  >
+                    <LogOut size={14} />
+                    <span style={{ fontSize: 13, fontWeight: 600 }}>Sign Out</span>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </header>
 
-        <main style={styles.content}>
-          {children}
-        </main>
+        <main style={styles.content}>{children}</main>
       </div>
     </div>
   );
@@ -388,21 +425,21 @@ const styles = {
   root: {
     display: "flex",
     minHeight: "100vh",
-    background: "#FFFFFF",
+    background: colors.canvas,
     fontFamily: "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif",
     overflowX: "hidden",
   },
   overlay: {
     position: "fixed",
     inset: 0,
-    background: "rgba(18, 19, 22, 0.65)",
-    backdropFilter: "blur(4px)",
+    background: "rgba(44, 34, 21, 0.45)",
+    backdropFilter: "blur(3px)",
     zIndex: 999,
   },
   sidebar: {
-    width: 250,
+    width: 236,
     minHeight: "100vh",
-    background: "#121316",
+    background: colors.surface,
     display: "flex",
     flexDirection: "column",
     flexShrink: 0,
@@ -411,9 +448,8 @@ const styles = {
     height: "100vh",
     overflowY: "auto",
     zIndex: 100,
-    borderRight: "1px solid rgba(255, 255, 255, 0.06)",
-    boxShadow: "4px 0 24px rgba(0, 0, 0, 0.25)",
-    transition: "all 0.25s cubic-bezier(0.16, 1, 0.3, 1)",
+    borderRight: `1px solid ${colors.border}`,
+    boxShadow: "4px 0 20px rgba(44, 34, 21, 0.04)",
   },
   sidebarCompact: { width: 72 },
   sidebarMobile: {
@@ -421,96 +457,72 @@ const styles = {
     top: 0,
     left: 0,
     bottom: 0,
-    width: 270,
+    width: 260,
     maxWidth: "85vw",
     zIndex: 1000,
-    boxShadow: "4px 0 28px rgba(0, 0, 0, 0.4)",
-    paddingBottom: "max(16px, env(safe-area-inset-bottom))",
   },
   sidebarLogo: {
     display: "flex",
+    flexDirection: "column",
     alignItems: "center",
-    gap: 12,
-    padding: "24px 20px 20px",
-    borderBottom: "1px solid rgba(255, 255, 255, 0.07)",
+    textAlign: "center",
+    gap: 8,
+    padding: "20px 16px 14px",
+    borderBottom: `1px solid ${colors.borderSoft}`,
+    background: `linear-gradient(180deg, ${colors.goldPale} 0%, ${colors.surface} 100%)`,
   },
-  sidebarLogoCompact: { padding: "20px 10px", justifyContent: "center" },
+  sidebarLogoCompact: { padding: "16px 8px" },
   logoBadge: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    background: "linear-gradient(135deg, rgba(159, 11, 34, 0.25) 0%, rgba(200, 16, 46, 0.15) 100%)",
-    border: "1px solid rgba(200, 16, 46, 0.35)",
+    width: 66,
+    height: 66,
+    borderRadius: "50%",
+    background: colors.surface,
+    border: `2px solid ${colors.gold}`,
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
-    position: "relative",
-    flexShrink: 0,
     overflow: "hidden",
+    boxShadow: "0 4px 12px rgba(212, 155, 40, 0.2)",
   },
-  logoImg: { width: 32, height: 32, objectFit: "contain" },
+  logoImg: { width: 58, height: 58, objectFit: "contain" },
   logoTextWrap: { minWidth: 0 },
-  logoTitle: { color: "#FFFFFF", fontWeight: 800, fontSize: 16, letterSpacing: "0.02em", fontFamily: "'Outfit', sans-serif" },
-  logoSub: { color: "#C5A059", fontSize: 9.5, fontWeight: 700, letterSpacing: "0.08em", marginTop: 2 },
-  navSectionLabel: {
-    fontSize: 10,
-    fontWeight: 700,
-    letterSpacing: "0.1em",
-    color: "#5C606C",
-    padding: "16px 20px 6px",
-    textTransform: "uppercase",
-  },
-  nav: { flex: 1, padding: "4px 10px 16px", display: "flex", flexDirection: "column", gap: 4 },
-  navLink: {
-    display: "flex",
-    alignItems: "center",
-    gap: 12,
-    padding: "11px 14px",
-    color: "#9EA2AE",
-    fontWeight: 500,
+  logoTitle: {
+    color: colors.textPrimary,
+    fontWeight: 800,
     fontSize: 13.5,
-    borderRadius: 10,
-    textDecoration: "none",
-    transition: "all 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
-    position: "relative",
+    letterSpacing: "0.04em",
+    fontFamily: "'Outfit', sans-serif",
   },
-  navLinkCompact: { justifyContent: "center", padding: "12px 10px" },
-  navLinkActive: {
-    color: "#FFFFFF",
-    background: "linear-gradient(135deg, #9F0B22 0%, #C8102E 100%)",
+  logoSub: {
+    color: colors.textMuted,
+    fontSize: 10.5,
     fontWeight: 600,
-    boxShadow: "0 6px 18px rgba(159, 11, 34, 0.35)",
+    marginTop: 2,
   },
+  nav: { flex: 1, padding: "10px 12px", display: "flex", flexDirection: "column", gap: 4 },
   navLabel: { flex: 1 },
   sidebarFooter: {
-    padding: "16px 14px",
-    borderTop: "1px solid rgba(255, 255, 255, 0.07)",
-    background: "#0E0F12",
-    display: "flex",
-    flexDirection: "column",
-    gap: 12,
+    padding: "12px",
+    borderTop: `1px solid ${colors.borderSoft}`,
   },
-  sidebarFooterCompact: { padding: "14px 8px", alignItems: "center" },
-  userInfo: { display: "flex", alignItems: "center", gap: 10 },
-  userDetails: { minWidth: 0, flex: 1 },
-  userName: { color: "#FFFFFF", fontSize: 13, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
-  userRole: { color: "#9EA2AE", fontSize: 11, fontWeight: 500, display: "flex", alignItems: "center", gap: 5, marginTop: 1 },
-  roleDot: { width: 6, height: 6, borderRadius: "50%", background: "#7A131A" },
-  logoutBtn: {
+  supportCard: {
+    display: "flex",
+    alignItems: "center",
+    gap: 10,
+    padding: "10px 12px",
+    borderRadius: 12,
+    background: colors.goldPale,
+    border: `1px solid ${colors.border}`,
+  },
+  supportIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    background: colors.surface,
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
-    gap: 8,
-    width: "100%",
-    padding: "9px 12px",
-    background: "rgba(159, 11, 34, 0.12)",
-    color: "#FF8A98",
-    border: "1px solid rgba(159, 11, 34, 0.25)",
-    borderRadius: 8,
-    cursor: "pointer",
-    fontSize: 12.5,
-    fontWeight: 600,
-    transition: "all 0.2s ease",
+    flexShrink: 0,
   },
   main: { flex: 1, display: "flex", flexDirection: "column", minWidth: 0 },
   header: {
@@ -518,65 +530,120 @@ const styles = {
     alignItems: "center",
     justifyContent: "space-between",
     gap: 16,
-    padding: "0 28px",
-    height: 70,
-    background: "#FFFFFF",
-    borderBottom: "1px solid #E8E3DA",
-    boxShadow: "0 2px 10px rgba(28, 20, 16, 0.03)",
+    padding: "12px 26px",
+    minHeight: 72,
+    background: `linear-gradient(90deg, ${colors.surface} 0%, ${colors.goldPale} 100%)`,
+    borderBottom: `1px solid ${colors.border}`,
     position: "sticky",
     top: 0,
     zIndex: 50,
+    flexWrap: "wrap",
   },
-  headerLeft: { display: "flex", alignItems: "center", gap: 14 },
+  headerLeft: { display: "flex", alignItems: "center", gap: 12 },
   hamburger: {
-    fontSize: 12,
-    fontWeight: 700,
-    textTransform: "uppercase",
-    letterSpacing: "0.04em",
     cursor: "pointer",
-    color: "#4F4A42",
-    padding: "6px 12px",
+    padding: "7px 9px",
     borderRadius: 8,
-    background: "#FAF8F5",
-    border: "1px solid #E8E3DA",
-  },
-  headerBreadcrumb: { fontSize: 11, fontWeight: 600, color: "#9E978C", letterSpacing: "0.02em" },
-  pageTitle: { fontSize: 18, fontWeight: 800, color: "#1A1A1E", fontFamily: "'Outfit', sans-serif", lineHeight: 1.2 },
-  searchBox: {
+    background: colors.surface,
+    border: `1px solid ${colors.border}`,
     display: "flex",
     alignItems: "center",
-    gap: 8,
-    background: "#FAF8F5",
-    border: "1px solid #E8E3DA",
+    justifyContent: "center",
+  },
+  pageTitle: {
+    fontSize: 23,
+    fontWeight: 800,
+    color: colors.textPrimary,
+    fontFamily: "'Outfit', sans-serif",
+    lineHeight: 1.15,
+    margin: 0,
+  },
+  headerSubtitle: { fontSize: 12.5, fontWeight: 500, color: colors.textMuted, marginTop: 2 },
+  headerRight: { display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" },
+  iconBtn: {
+    width: 36,
+    height: 36,
     borderRadius: 10,
-    padding: "8px 14px",
-    width: 320,
-    maxWidth: "100%",
-  },
-  searchInput: { border: "none", background: "transparent", outline: "none", fontSize: 13, color: "#201E1A", width: "100%", fontFamily: "inherit" },
-  headerRight: { display: "flex", alignItems: "center", gap: 14 },
-  dateBadge: {
+    background: colors.surface,
+    border: `1px solid ${colors.border}`,
     display: "flex",
     alignItems: "center",
-    gap: 6,
-    background: "#FAF8F5",
-    border: "1px solid #E8E3DA",
-    borderRadius: 8,
-    padding: "6px 12px",
-    fontSize: 12,
-    fontWeight: 600,
-    color: "#6F6960",
+    justifyContent: "center",
+    cursor: "pointer",
+    position: "relative",
+  },
+  notifBadge: {
+    position: "absolute",
+    top: -4,
+    right: -4,
+    width: 17,
+    height: 17,
+    borderRadius: "50%",
+    background: "#DC2626",
+    color: "#FFFFFF",
+    fontSize: 10,
+    fontWeight: 800,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    border: "2px solid #FFFFFF",
   },
   userPill: {
     display: "flex",
     alignItems: "center",
-    padding: "6px 14px",
-    background: "#FAF8F5",
-    border: "1px solid #E8E3DA",
-    borderRadius: 20,
+    gap: 8,
+    padding: "4px 12px 4px 5px",
+    background: colors.surface,
+    border: `1px solid ${colors.border}`,
+    borderRadius: 22,
+    cursor: "pointer",
   },
-  userPillInfo: { display: "flex", flexDirection: "column", lineHeight: 1.1 },
-  userPillName: { fontSize: 12.5, fontWeight: 700, color: "#1A1A1E" },
-  userPillStatus: { fontSize: 10, fontWeight: 600, color: "#7A131A" },
-  content: { flex: 1, padding: "28px", maxWidth: 1380, width: "100%", margin: "0 auto" },
+  avatarCircle: {
+    width: 28,
+    height: 28,
+    borderRadius: "50%",
+    background: `linear-gradient(135deg, ${colors.gold} 0%, ${colors.goldDark} 100%)`,
+    color: "#FFFFFF",
+    fontSize: 12,
+    fontWeight: 800,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  userPillName: { fontSize: 13, fontWeight: 700, color: colors.textPrimary },
+  dropdownMenu: {
+    position: "absolute",
+    top: "calc(100% + 8px)",
+    right: 0,
+    width: 250,
+    background: colors.surface,
+    border: `1px solid ${colors.border}`,
+    borderRadius: 12,
+    boxShadow: "0 12px 28px rgba(44, 34, 21, 0.12)",
+    zIndex: 200,
+    overflow: "hidden",
+  },
+  dropdownHeader: {
+    padding: "10px 14px",
+    fontSize: 12,
+    fontWeight: 700,
+    color: colors.textMuted,
+    borderBottom: `1px solid ${colors.borderSoft}`,
+    background: colors.surfaceWarm,
+  },
+  dropdownItem: {
+    padding: "10px 14px",
+    cursor: "pointer",
+    borderBottom: `1px solid ${colors.borderSoft}`,
+  },
+  dropdownFooterLink: {
+    padding: "9px 14px",
+    textAlign: "center",
+    fontSize: 12,
+    fontWeight: 700,
+    color: colors.goldDark,
+    cursor: "pointer",
+    background: colors.goldPale,
+  },
+  content: { flex: 1, padding: "20px 26px", maxWidth: 1440, width: "100%", margin: "0 auto" },
 };

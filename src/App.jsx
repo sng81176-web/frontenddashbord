@@ -61,10 +61,8 @@ const AdminAttendancePage = lazy(
   () => import("./admin/pages/AdminAttendancePage"),
 );
 const AdminPayrollPage = lazy(() => import("./admin/pages/AdminPayrollPage"));
-const AdminBikeTrackingPage = lazy(
-  () => import("./admin/pages/AdminBikeTrackingPage"),
-);
 const AdminCRMPage = lazy(() => import("./admin/pages/AdminCRMPage"));
+const AdminSitesPage = lazy(() => import("./admin/pages/AdminSitesPage"));
 const AdminTransactionsPage = lazy(
   () => import("./admin/pages/AdminTransactionsPage"),
 );
@@ -236,30 +234,6 @@ export default function App() {
                 element={
                   <ProtectedRoute permissionKey="attendance">
                     <LocationsPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/super-admin/bike-tracking"
-                element={
-                  <ProtectedRoute permissionKey="tracking">
-                    <AdminBikeTrackingPage activeTab="live" />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/super-admin/bike-tracking/live"
-                element={
-                  <ProtectedRoute permissionKey="tracking">
-                    <AdminBikeTrackingPage activeTab="live" />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/super-admin/bike-tracking/history"
-                element={
-                  <ProtectedRoute permissionKey="tracking">
-                    <AdminBikeTrackingPage activeTab="history" />
                   </ProtectedRoute>
                 }
               />
@@ -593,6 +567,17 @@ export default function App() {
                 }
               />
               <Route
+                path="/admin/employees/add"
+                element={
+                  <AdminProtectedRoute
+                    permissionKey="employees"
+                    altPermissionKey="administration"
+                  >
+                    <AddEmployeePage />
+                  </AdminProtectedRoute>
+                }
+              />
+              <Route
                 path="/admin/employees/:id"
                 element={
                   <AdminProtectedRoute
@@ -627,30 +612,6 @@ export default function App() {
                 element={
                   <AdminProtectedRoute permissionKey="attendance">
                     <AdminAttendanceEmployeeWrapper />
-                  </AdminProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/bike-tracking"
-                element={
-                  <AdminProtectedRoute permissionKey="tracking">
-                    <AdminBikeTrackingPage activeTab="live" portal="admin" />
-                  </AdminProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/bike-tracking/live"
-                element={
-                  <AdminProtectedRoute permissionKey="tracking">
-                    <AdminBikeTrackingPage activeTab="live" portal="admin" />
-                  </AdminProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/bike-tracking/history"
-                element={
-                  <AdminProtectedRoute permissionKey="tracking">
-                    <AdminBikeTrackingPage activeTab="history" portal="admin" />
                   </AdminProtectedRoute>
                 }
               />
@@ -752,6 +713,28 @@ export default function App() {
                 element={
                   <AdminProtectedRoute permissionKey="crm">
                     <AdminCRMViewWrapper />
+                  </AdminProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/sites"
+                element={
+                  <AdminProtectedRoute
+                    permissionKey="sites"
+                    altPermissionKey="crm_customers"
+                  >
+                    <AdminSitesPage />
+                  </AdminProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/sites/:id"
+                element={
+                  <AdminProtectedRoute
+                    permissionKey="sites"
+                    altPermissionKey="crm_customers"
+                  >
+                    <AdminSitesPage />
                   </AdminProtectedRoute>
                 }
               />
@@ -872,9 +855,9 @@ export default function App() {
                 element={<CandidateOfferAcceptancePage />}
               />
 
-              {/* Default redirect to Portal Login */}
-              <Route path="/" element={<Navigate to="/login" replace />} />
-              <Route path="*" element={<Navigate to="/login" replace />} />
+              {/* Default redirect: open Admin Dashboard directly in DEV preview, else Login */}
+              <Route path="/" element={<Navigate to={import.meta.env.DEV ? "/admin/dashboard" : "/login"} replace />} />
+              <Route path="*" element={<Navigate to={import.meta.env.DEV ? "/admin/dashboard" : "/login"} replace />} />
             </Routes>
           </Suspense>
         </AuthProvider>

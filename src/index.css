@@ -1,46 +1,53 @@
 @import url("https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap");
 
-/* ── Altera Interior Luxury Design Tokens ────────────────────────────────── */
+/* ── ARU Home Solutions Centralized Theme Tokens ───────────────────────── */
 :root {
-  --primary: #9f0b22;
-  --primary-hover: #80071a;
-  --primary-dark: #660514;
-  --primary-light: #fdf2f4;
-  --primary-glow: rgba(159, 11, 34, 0.16);
-  --accent-red: #c8102e;
-  --accent-burgundy: #800020;
-  --accent-gold: #c5a059;
-  --accent-gold-light: #faf5ea;
+  --primary: #c49a32;
+  --primary-hover: #a77b16;
+  --primary-dark: #8f650f;
+  --primary-light: #e8c96d;
+  --primary-glow: rgba(196, 154, 50, 0.2);
+  --accent: #f4d989;
+  --accent-red: #a77b16;
+  --accent-burgundy: #8f650f;
+  --accent-gold: #c49a32;
+  --accent-gold-light: #f4d989;
 
-  --sidebar: #121316;
-  --sidebar-surface: #1a1b20;
-  --sidebar-hover: rgba(255, 255, 255, 0.06);
-  --sidebar-active: linear-gradient(135deg, #9f0b22 0%, #c8102e 100%);
-  --sidebar-border: rgba(255, 255, 255, 0.08);
+  --background: #ffffff;
+  --surface: #fffdf7;
+  --surface-secondary: #fbf4e3;
+  --text-primary: #292929;
+  --text-secondary: #716b60;
+  --hover: #faf0d7;
 
-  --danger: #dc2626;
+  --sidebar: #ffffff;
+  --sidebar-surface: #fffdf7;
+  --sidebar-hover: #faf0d7;
+  --sidebar-active: linear-gradient(135deg, #c49a32 0%, #a77b16 100%);
+  --sidebar-border: #e9e1d0;
+
+  --danger: #dc3545;
   --danger-light: #fef2f2;
-  --success: #0d9488;
-  --success-light: #f0fdfa;
+  --success: #198754;
+  --success-light: #eaf7f0;
   --warning: #d97706;
   --warning-light: #fffbeb;
 
-  --gray-50: #faf8f5;
-  --gray-100: #f3efea;
-  --gray-200: #e7e2d8;
-  --gray-300: #d3ccc0;
-  --gray-400: #9e978c;
-  --gray-500: #6f6960;
-  --gray-600: #4f4a42;
-  --gray-700: #36322c;
-  --gray-800: #201e1a;
-  --gray-900: #12110e;
+  --gray-50: #fffdf7;
+  --gray-100: #fbf4e3;
+  --gray-200: #e9e1d0;
+  --gray-300: #d8ccb3;
+  --gray-400: #9e917d;
+  --gray-500: #716b60;
+  --gray-600: #575146;
+  --gray-700: #3d382f;
+  --gray-800: #292929;
+  --gray-900: #1a1814;
 
   --white: #ffffff;
-  --bg-app: #ffffff;
-  --surface: #ffffff;
-  --border: #e8e3da;
-  --border-subtle: #f0ece4;
+  --bg-app: #faf6ee;
+  --border: #e9e1d0;
+  --border-subtle: #f2ead9;
 
   --shadow-xs: 0 1px 2px rgba(28, 20, 16, 0.04);
   --shadow-sm: 0 2px 8px rgba(28, 20, 16, 0.04);
@@ -171,7 +178,7 @@ textarea {
   cursor: not-allowed;
 }
 .btn-primary {
-  background: var(--sidebar-active);
+  background: linear-gradient(135deg, var(--primary) 0%, var(--primary-hover) 100%);
   color: var(--white);
   border-color: var(--primary);
   box-shadow: 0 2px 8px var(--primary-glow);
@@ -183,19 +190,19 @@ textarea {
     var(--primary-dark) 100%
   );
   border-color: var(--primary-dark);
-  box-shadow: 0 4px 14px rgba(159, 11, 34, 0.28);
+  box-shadow: 0 4px 14px var(--primary-glow);
   transform: translateY(-1px);
 }
 .btn-secondary {
   background: var(--white);
-  color: var(--gray-700);
-  border-color: var(--border);
+  color: var(--text-primary);
+  border-color: var(--primary-light);
   box-shadow: var(--shadow-xs);
 }
 .btn-secondary:hover:not(:disabled) {
-  background: var(--gray-50);
-  border-color: var(--gray-300);
-  color: var(--gray-900);
+  background: var(--hover);
+  border-color: var(--primary);
+  color: var(--text-primary);
 }
 .btn-danger {
   background: var(--danger);
@@ -358,26 +365,33 @@ th {
   text-align: left;
   padding: 11px 14px;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.5px;
-  color: var(--gray-500);
-  background: var(--gray-50);
+  color: var(--text-secondary);
+  background: var(--surface-secondary);
   border-bottom: 1px solid var(--border);
   white-space: nowrap;
 }
 td {
   padding: 13px 14px;
   font-size: 14px;
-  color: var(--gray-700);
-  border-bottom: 1px solid var(--gray-100);
+  color: var(--text-primary);
+  border-bottom: 1px solid var(--border-subtle);
   vertical-align: middle;
 }
 tr:last-child td {
   border-bottom: none;
 }
 tr:hover td {
-  background: var(--gray-50);
+  background: var(--hover);
+}
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--primary) !important;
+  box-shadow: 0 0 0 3px var(--primary-glow) !important;
 }
 
 /* ── Page Layout ─────────────────────────────────────────────────────────── */

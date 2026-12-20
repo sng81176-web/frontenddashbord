@@ -97,7 +97,6 @@ export default function EmployeesPage() {
     projects: false,
     tasks: false,
     reports: false,
-    bikeTracking: false,
     settings: true,
     salary: false,
     quotation: false,
@@ -115,7 +114,6 @@ export default function EmployeesPage() {
       projects: existing.projects !== undefined ? Boolean(existing.projects) : false,
       tasks: existing.tasks !== undefined ? Boolean(existing.tasks) : false,
       reports: existing.reports !== undefined ? Boolean(existing.reports) : false,
-      bikeTracking: existing.bikeTracking !== undefined ? Boolean(existing.bikeTracking) : false,
       settings: existing.settings !== undefined ? Boolean(existing.settings) : true,
       salary: existing.salary !== undefined ? Boolean(existing.salary) : false,
       quotation: existing.quotation !== undefined ? Boolean(existing.quotation) : (existing.quotations !== undefined ? Boolean(existing.quotations) : false),
@@ -383,7 +381,7 @@ export default function EmployeesPage() {
 
                   return (
                     <tr key={emp._id}>
-                      <td style={{ fontWeight: 700, color: '#7A131A', fontFamily: 'monospace' }}>
+                      <td style={{ fontWeight: 700, color: '#A77B16', fontFamily: 'monospace' }}>
                         {emp.employeeId || 'EMP-N/A'}
                       </td>
                       <td>
@@ -660,8 +658,7 @@ export default function EmployeesPage() {
                   { key: 'projects', label: '5. Projects', desc: 'Assigned project progress & stages' },
                   { key: 'tasks', label: '6. Tasks', desc: 'Assigned daily tasks & attachments' },
                   { key: 'reports', label: '7. Reports', desc: 'Daily work summaries & analytics' },
-                  { key: 'bikeTracking', label: '8. Bike Tracking', desc: 'Live GPS odometer & trip tracking' },
-                  { key: 'settings', label: '9. Settings', desc: 'Personal profile & account settings' },
+                  { key: 'settings', label: '8. Settings', desc: 'Personal profile & account settings' },
                   { key: 'salary', label: 'Salary & Payslips', desc: 'Monthly payslip & salary structure' },
                   { key: 'quotation', label: 'Quotations', desc: 'Estimates & proposal management' },
                 ].map((item) => (
@@ -673,8 +670,8 @@ export default function EmployeesPage() {
                       gap: 10,
                       padding: 12,
                       borderRadius: 10,
-                      border: appPermsForm[item.key] ? '2px solid #7A131A' : '1px solid #CBD5E1',
-                      background: appPermsForm[item.key] ? '#EFF6FF' : '#FFFFFF',
+                      border: appPermsForm[item.key] ? '2px solid #A77B16' : '1px solid #CBD5E1',
+                      background: appPermsForm[item.key] ? '#FBF4E3' : '#FFFFFF',
                       cursor: 'pointer',
                       transition: 'all 0.15s ease'
                     }}
@@ -683,10 +680,10 @@ export default function EmployeesPage() {
                       type="checkbox"
                       checked={Boolean(appPermsForm[item.key])}
                       onChange={(e) => setAppPermsForm({ ...appPermsForm, [item.key]: e.target.checked })}
-                      style={{ marginTop: 2, width: 16, height: 16, cursor: 'pointer', accentColor: '#7A131A' }}
+                      style={{ marginTop: 2, width: 16, height: 16, cursor: 'pointer', accentColor: '#A77B16' }}
                     />
                     <div>
-                      <div style={{ fontSize: 13, fontWeight: 700, color: appPermsForm[item.key] ? '#7A131A' : '#1E293B' }}>
+                      <div style={{ fontSize: 13, fontWeight: 700, color: appPermsForm[item.key] ? '#A77B16' : '#1E293B' }}>
                         {item.label} {appPermsForm[item.key] ? '✅ [ON]' : '❌ [OFF]'}
                       </div>
                       <div style={{ fontSize: 11, color: '#64748B', marginTop: 2 }}>{item.desc}</div>

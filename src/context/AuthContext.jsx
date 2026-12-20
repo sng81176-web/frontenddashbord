@@ -38,10 +38,32 @@ const isUserAllowedForScope = (u, scope) => {
   return false;
 };
 
+const resolvePortalSessionKeys = (pathname) => {
+  const primary = getActivePortalKeys(pathname);
+  const primaryToken = localStorage.getItem(primary.tokenKey);
+  if (primaryToken && primaryToken !== 'dev-preview-token') {
+    return primary;
+  }
+  if (primary.scope === 'admin') {
+    const superKeys = getPortalKeys('super');
+    const superToken = localStorage.getItem(superKeys.tokenKey);
+    if (superToken && superToken !== 'dev-preview-token') {
+      return { ...superKeys, scope: 'admin' };
+    }
+  }
+  return primary;
+};
+
 const getStoredToken = (pathname) => {
-  const { scope, tokenKey, userKey } = getActivePortalKeys(pathname);
+  const { scope, tokenKey, userKey } = resolvePortalSessionKeys(pathname);
   const token = localStorage.getItem(tokenKey);
-  if (!token) return null;
+  if (!token || token === 'dev-preview-token') {
+    if (token === 'dev-preview-token') {
+      localStorage.removeItem(tokenKey);
+      localStorage.removeItem(userKey);
+    }
+    return null;
+  }
   try {
     const storedUser = JSON.parse(localStorage.getItem(userKey) || 'null');
     if (storedUser && !isUserAllowedForScope(storedUser, scope)) {
@@ -54,7 +76,8 @@ const getStoredToken = (pathname) => {
 };
 
 const getStoredUser = (pathname) => {
-  const { scope, userKey } = getActivePortalKeys(pathname);
+  const { scope, tokenKey, userKey } = resolvePortalSessionKeys(pathname);
+  if (localStorage.getItem(tokenKey) === 'dev-preview-token') return null;
   try {
     const stored = localStorage.getItem(userKey);
     if (!stored) return null;
@@ -191,6 +214,9 @@ export function AuthProvider({ children }) {
   };
 
   const logout = (redirectPath) => {
+    if (import.meta.env.DEV && typeof sessionStorage !== 'undefined') {
+      sessionStorage.setItem('dev_logged_out', '1');
+    }
     const currentPath = typeof window !== 'undefined' ? window.location.pathname : '';
     const { scope, tokenKey, refreshKey, userKey, loginPath } = getActivePortalKeys(currentPath);
 

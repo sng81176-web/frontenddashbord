@@ -84,8 +84,8 @@ export default function AdminNotificationsPage() {
                 key={n._id}
                 style={{
                   ...styles.notifItem,
-                  background: n.isRead ? '#FFFFFF' : '#EFF6FF',
-                  borderLeft: n.isRead ? '4px solid #CBD5E1' : '4px solid #7A131A',
+                  background: n.isRead ? '#FFFFFF' : '#FBF4E3',
+                  borderLeft: n.isRead ? '4px solid #CBD5E1' : '4px solid #A77B16',
                 }}
               >
                 <span style={{ fontSize: 20 }}>🔔</span>
@@ -112,6 +112,6 @@ export default function AdminNotificationsPage() {
 const styles = {
   card: { background: '#FFFFFF', borderRadius: 12, padding: 20, border: '1px solid #E2E8F0' },
   notifItem: { display: 'flex', gap: 14, alignItems: 'flex-start', padding: 16, borderRadius: 10, border: '1px solid #E2E8F0', transition: 'all 0.2s ease' },
-  primaryBtn: { background: '#7A131A', color: '#FFFFFF', border: 'none', padding: '9px 16px', borderRadius: 8, fontWeight: 600, fontSize: 13, cursor: 'pointer' },
-  actionBtn: { padding: '5px 10px', borderRadius: 6, border: '1px solid #CBD5E1', background: '#FFFFFF', fontSize: 12, fontWeight: 600, cursor: 'pointer', color: '#7A131A' },
+  primaryBtn: { background: '#A77B16', color: '#FFFFFF', border: 'none', padding: '9px 16px', borderRadius: 8, fontWeight: 600, fontSize: 13, cursor: 'pointer' },
+  actionBtn: { padding: '5px 10px', borderRadius: 6, border: '1px solid #CBD5E1', background: '#FFFFFF', fontSize: 12, fontWeight: 600, cursor: 'pointer', color: '#A77B16' },
 };
