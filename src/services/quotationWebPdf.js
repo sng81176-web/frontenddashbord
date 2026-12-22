@@ -84,11 +84,11 @@ export function utf8ToBase64(str) {
 export function buildQuotationHtml(q) {
   const defaultCompany = {
     name: "ARU HOME SOLUTIONS",
-    tagline: "The Modern Home Maker • Interior | Architect | Construction",
+    tagline: "ARU HOME SOLUTIONS • Interior | Architect | Construction",
     address:
       "Plot 16/2, Dhanwapur Village, Behind ATS Triumph Tower, Dwarka Expressway, Sec-104, Gurugram (HR)",
     phone: "+91 9718374407",
-    email: "info@alterainterior.com",
+    email: "care@aruhomesolutions.com",
     gstin: "06CFEPS8731P1Z0",
   };
 
@@ -1199,11 +1199,11 @@ export function buildTransactionRecordsReportHtml({
 }) {
   const defaultCompany = {
     name: "ARU HOME SOLUTIONS",
-    tagline: "The Modern Home Maker • Interior | Architect | Construction",
+    tagline: "ARU HOME SOLUTIONS • Interior | Architect | Construction",
     address:
       "Plot 16/2, Dhanwapur Village, Behind ATS Triumph Tower, Dwarka Expressway, Sec-104, Gurugram (HR)",
     phone: "+91 9718374407",
-    email: "info@alterainterior.com",
+    email: "care@aruhomesolutions.com",
     gstin: "06CFEPS8731P1Z0",
   };
 
