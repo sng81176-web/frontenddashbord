@@ -86,10 +86,10 @@ export function buildQuotationHtml(q) {
     name: "ARU HOME SOLUTIONS",
     tagline: "ARU HOME SOLUTIONS • Interior | Architect | Construction",
     address:
-      "Plot 16/2, Dhanwapur Village, Behind ATS Triumph Tower, Dwarka Expressway, Sec-104, Gurugram (HR)",
-    phone: "+91 9718374407",
+      "Sector 74, Golf Crse Extension Rd, Sector 73, Gurugram, Haryana 122101",
+    phone: "+91 9560095641",
     email: "care@aruhomesolutions.com",
-    gstin: "06CFEPS8731P1Z0",
+    gstin: "",
   };
 
   const rawCompany = q.companyDetails || {};
@@ -99,11 +99,14 @@ export function buildQuotationHtml(q) {
     address:
       !rawCompany.address ||
       rawCompany.address.includes("Plot 42") ||
-      rawCompany.address.includes("New Delhi")
+      rawCompany.address.includes("New Delhi") ||
+      rawCompany.address.includes("Dhanwapur")
         ? defaultCompany.address
         : rawCompany.address,
     phone:
-      !rawCompany.phone || rawCompany.phone.includes("98765")
+      !rawCompany.phone ||
+      rawCompany.phone.includes("98765") ||
+      rawCompany.phone.includes("9718374407")
         ? defaultCompany.phone
         : rawCompany.phone,
     email:
@@ -113,7 +116,9 @@ export function buildQuotationHtml(q) {
         ? defaultCompany.email
         : rawCompany.email,
     gstin:
-      !rawCompany.gstin || rawCompany.gstin.includes("07AAAAA")
+      !rawCompany.gstin ||
+      rawCompany.gstin.includes("07AAAAA") ||
+      rawCompany.gstin.includes("06CFEPS8731P1Z0")
         ? defaultCompany.gstin
         : rawCompany.gstin,
   };
@@ -926,8 +931,7 @@ export function buildQuotationHtml(q) {
         <div class="company-name">${escapeHtml(company.name)}</div>
         <div class="company-details">
           ${escapeHtml(company.address)}<br />
-          Phone: ${escapeHtml(company.phone)} &bull; Email: ${escapeHtml(company.email)}<br />
-          <strong>GSTIN:</strong> ${escapeHtml(company.gstin)}
+          Phone: ${escapeHtml(company.phone)} &bull; Email: ${escapeHtml(company.email)}${company.gstin ? `<br />\n          <strong>GSTIN:</strong> ${escapeHtml(company.gstin)}` : ""}
         </div>
       </td>
       <td style="width: 45%; vertical-align: top;" class="header-right">
@@ -1058,7 +1062,7 @@ export function buildQuotationHtml(q) {
   <!-- 6. Payment & Transaction History -->
   ${paymentSummaryHtml}
 
-  <!-- 7. Bank & Payment Details -->
+  ${"" /* 7. Bank & Payment Details (commented out until bank details are added)
   <div class="section-title">7. Bank &amp; Payment Details</div>
   <table class="bank-table">
     <tr>
@@ -1069,6 +1073,7 @@ export function buildQuotationHtml(q) {
       <td style="width: 25%;"><strong>Branch:</strong><br />${escapeHtml(bank.branch)}${bank.bankAddress ? `<br/><span style="font-size: 7.5pt; color: #64748B;">${escapeHtml(bank.bankAddress)}</span>` : ""}</td>
     </tr>
   </table>
+  */}
 
   <!-- Terms & Conditions -->
   ${
@@ -1201,10 +1206,10 @@ export function buildTransactionRecordsReportHtml({
     name: "ARU HOME SOLUTIONS",
     tagline: "ARU HOME SOLUTIONS • Interior | Architect | Construction",
     address:
-      "Plot 16/2, Dhanwapur Village, Behind ATS Triumph Tower, Dwarka Expressway, Sec-104, Gurugram (HR)",
-    phone: "+91 9718374407",
+      "Sector 74, Golf Crse Extension Rd, Sector 73, Gurugram, Haryana 122101",
+    phone: "+91 9560095641",
     email: "care@aruhomesolutions.com",
-    gstin: "06CFEPS8731P1Z0",
+    gstin: "",
   };
 
   const company = companyDetails || defaultCompany;
@@ -1534,8 +1539,7 @@ export function buildTransactionRecordsReportHtml({
         <div class="company-name">${escapeHtml(company.name)}</div>
         <div class="company-details">
           ${escapeHtml(company.address)}<br />
-          Phone: ${escapeHtml(company.phone)} &bull; Email: ${escapeHtml(company.email)}<br />
-          <strong>GSTIN:</strong> ${escapeHtml(company.gstin)}
+          Phone: ${escapeHtml(company.phone)} &bull; Email: ${escapeHtml(company.email)}${company.gstin ? `<br />\n          <strong>GSTIN:</strong> ${escapeHtml(company.gstin)}` : ""}
         </div>
       </td>
       <td style="width: 45%; vertical-align: top;" class="header-right">
