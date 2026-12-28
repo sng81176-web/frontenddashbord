@@ -31,7 +31,7 @@ const { colors, shadows } = ERP_THEME;
 const ADMIN_NAV_ITEMS = [
   { to: "/admin/dashboard", label: "Dashboard", key: "dashboard", Icon: Home },
   { to: "/super-admin/admins", label: "Admin Management", key: "admins", superAdminOnly: true, Icon: ShieldCheck },
-  { to: "/admin/crm/leads", label: "Leads", key: "crm_leads", Icon: Users },
+  { to: "/admin/crm/leads", label: "Sales Funnel", key: "crm_leads", Icon: Users },
   { to: "/admin/quotations", label: "Quotations", key: "quotations", altKey: "quotation", Icon: FileText },
   { to: "/admin/crm", label: "CRM", key: "crm", Icon: BadgeCheck },
   { to: "/admin/tasks", label: "Tasks", key: "tasks", Icon: ClipboardList },
