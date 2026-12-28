@@ -253,7 +253,7 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
   const handleMoveToDip = async (lead) => {
     try {
       const res = await api.post(`/sales-funnel/leads/${lead.id || lead._id}/move-to-dip`);
-      showToast(res.data?.message || `${lead.name} moved to Projects Management.`);
+      showToast(res.data?.message || `${lead.name} moved to DIP.`);
       fetchFunnelLeads();
     } catch (err) {
       showToast(err.response?.data?.message || "Failed to move to DIP.", "error");
@@ -654,14 +654,6 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
                               >
                                 Move to Negotiation <ArrowRight size={13} />
                               </button>
-                              <button
-                                type="button"
-                                className="btn btn-secondary"
-                                style={{ ...styles.smBtn, borderColor: "#A77B16", color: "#8A6D1B", background: "#FBF4E3" }}
-                                onClick={() => handleMoveToDip(l)}
-                              >
-                                Move to Projects Management <ArrowRight size={13} />
-                              </button>
                             </>
                           )}
 
@@ -687,7 +679,7 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
                                 style={{ ...styles.smBtn, borderColor: "#A77B16", color: "#8A6D1B", background: "#FBF4E3" }}
                                 onClick={() => handleMoveToDip(l)}
                               >
-                                <ArrowRight size={13} /> Move to Projects Management
+                                <ArrowRight size={13} /> Move to DIP
                               </button>
                             </>
                           )}
