@@ -18,6 +18,7 @@ export function ConfigProvider({ children }) {
 
   const [loading, setLoading] = useState(!config);
   const [socketConnected, setSocketConnected] = useState(false);
+  const [socketError, setSocketError] = useState(null);
   const [syncHistory, setSyncHistory] = useState([]);
   const recentEntityEventsRef = useRef(new Map());
 
@@ -62,17 +63,32 @@ export function ConfigProvider({ children }) {
         upgrade: true,
         reconnection: true,
         reconnectionDelay: 2000,
-        reconnectionAttempts: 2,
+        reconnectionDelayMax: 15000,
+        reconnectionAttempts: 10,
+        timeout: 10000,
       });
 
       socket.on('connect', () => {
         setSocketConnected(true);
+        setSocketError(null);
         console.log('🔌 [Socket.IO] Connected to synchronization server:', socket.id);
       });
 
-      socket.on('disconnect', () => {
+      socket.on('disconnect', (reason) => {
         setSocketConnected(false);
-        console.log('🔌 [Socket.IO] Disconnected from synchronization server');
+        console.log('🔌 [Socket.IO] Disconnected from synchronization server:', reason);
+      });
+
+      socket.on('connect_error', (err) => {
+        setSocketConnected(false);
+        setSocketError(err?.message || 'Unable to reach synchronization server');
+        console.warn('⚠️ [Socket.IO] Connection error:', err?.message);
+      });
+
+      socket.io.on('reconnect_failed', () => {
+        setSocketConnected(false);
+        setSocketError('Real-time synchronization server unreachable');
+        console.warn('⚠️ [Socket.IO] Reconnection failed after maximum attempts');
       });
 
       // Realtime application configuration update (Navigation, Forms, Tables, Theme)
@@ -245,6 +261,7 @@ export function ConfigProvider({ children }) {
     version: config?.version || 1,
     loading,
     socketConnected,
+    socketError,
     syncHistory,
     refreshConfig: fetchConfig,
     updateModules,

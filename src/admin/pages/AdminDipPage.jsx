@@ -90,6 +90,7 @@ export default function AdminDipPage() {
   const [board, setBoard] = useState({ summary: {}, stages: [] });
   const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [boardError, setBoardError] = useState("");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [toast, setToast] = useState({ msg: "", type: "success" });
@@ -107,6 +108,7 @@ export default function AdminDipPage() {
 
   const fetchBoard = useCallback(async () => {
     setLoading(true);
+    setBoardError("");
     try {
       const [boardRes, empRes] = await Promise.allSettled([
         api.get(`/dip/board?search=${encodeURIComponent(search.trim())}&status=${statusFilter}`),
@@ -114,12 +116,21 @@ export default function AdminDipPage() {
       ]);
       if (boardRes.status === "fulfilled" && boardRes.value.data?.data) {
         setBoard(boardRes.value.data.data);
+      } else if (boardRes.status === "rejected") {
+        const msg =
+          boardRes.reason?.response?.data?.message ||
+          boardRes.reason?.message ||
+          "Failed to load DIP board. Please check backend connection.";
+        setBoardError(msg);
+        showToast(msg, "error");
       }
       if (empRes.status === "fulfilled") {
         setEmployees(empRes.value.data?.data || empRes.value.data?.employees || []);
       }
-    } catch {
-      showToast("Failed to load DIP board.", "error");
+    } catch (err) {
+      const msg = err?.response?.data?.message || err?.message || "Failed to load DIP board.";
+      setBoardError(msg);
+      showToast(msg, "error");
     } finally {
       setLoading(false);
     }
@@ -214,6 +225,43 @@ export default function AdminDipPage() {
           }}
         >
           {toast.msg}
+        </div>
+      )}
+
+      {boardError && (
+        <div
+          style={{
+            marginBottom: 14,
+            padding: "10px 14px",
+            borderRadius: 10,
+            background: "#FEF2F2",
+            border: "1px solid #FECACA",
+            color: "#991B1B",
+            fontSize: 13,
+            fontWeight: 600,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 12,
+          }}
+        >
+          <span>{boardError}</span>
+          <button
+            type="button"
+            onClick={fetchBoard}
+            style={{
+              padding: "6px 12px",
+              borderRadius: 8,
+              border: "1px solid #FCA5A5",
+              background: "#FFFFFF",
+              color: "#991B1B",
+              fontWeight: 700,
+              fontSize: 12,
+              cursor: "pointer",
+            }}
+          >
+            Retry
+          </button>
         </div>
       )}
 

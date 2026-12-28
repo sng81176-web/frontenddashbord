@@ -289,7 +289,19 @@ export function AuthProvider({ children }) {
 
     let socket;
     try {
-      socket = io(SOCKET_URL, { autoConnect: true });
+      socket = io(SOCKET_URL, {
+        autoConnect: true,
+        transports: ['polling', 'websocket'],
+        upgrade: true,
+        reconnection: true,
+        reconnectionDelay: 2000,
+        reconnectionDelayMax: 15000,
+        reconnectionAttempts: 10,
+        timeout: 10000,
+      });
+      socket.on('connect_error', (err) => {
+        console.warn('AuthContext socket connection error:', err?.message);
+      });
       socket.on('employee_permissions_updated', (data) => {
         if (data && (data.employeeId === user._id || data.employee?._id === user._id)) {
           refreshUser();
@@ -315,7 +327,10 @@ export function AuthProvider({ children }) {
     window.addEventListener('focus', handleFocus);
 
     return () => {
-      if (socket) socket.disconnect();
+      if (socket) {
+        socket.removeAllListeners();
+        socket.disconnect();
+      }
       window.removeEventListener('focus', handleFocus);
     };
   }, [user?._id, refreshUser]);
