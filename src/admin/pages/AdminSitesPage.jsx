@@ -694,7 +694,7 @@ export default function AdminSitesPage() {
   // ── SITE DASHBOARD + DIRECTORY LIST ─────────────────────────────────────────
   return (
     <AdminAppLayout
-      title="Site Management"
+      title="Projects Management"
       subtitle="Track interior sites, work category progress, daily logs, inspections, gallery, and milestones."
     >
       {/* 7-Card Site Dashboard */}

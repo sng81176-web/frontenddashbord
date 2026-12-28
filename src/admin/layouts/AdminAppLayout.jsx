@@ -21,6 +21,7 @@ import {
   Menu,
   LogOut,
   User,
+  Layers,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useConfig } from "../../context/ConfigContext";
@@ -31,11 +32,12 @@ const { colors, shadows } = ERP_THEME;
 const ADMIN_NAV_ITEMS = [
   { to: "/admin/dashboard", label: "Dashboard", key: "dashboard", Icon: Home },
   { to: "/super-admin/admins", label: "Admin Management", key: "admins", superAdminOnly: true, Icon: ShieldCheck },
-  { to: "/admin/crm/leads", label: "Sales Funnel", key: "crm_leads", Icon: Users },
+  { to: "/admin/sales-funnel", label: "Sales Funnel", key: "crm_leads", Icon: Users },
+  { to: "/admin/sites", label: "Projects Management", key: "sites", altKey: "crm_customers", Icon: MapPin },
+  { to: "/admin/dip", label: "Design In Progress (DIP)", key: "projects", altKey: "sites", Icon: Layers },
   { to: "/admin/quotations", label: "Quotations", key: "quotations", altKey: "quotation", Icon: FileText },
   { to: "/admin/crm", label: "CRM", key: "crm", Icon: BadgeCheck },
   { to: "/admin/tasks", label: "Tasks", key: "tasks", Icon: ClipboardList },
-  { to: "/admin/sites", label: "Site Management", key: "sites", altKey: "crm_customers", Icon: MapPin },
   { to: "/admin/employees", label: "Employees", key: "employees", altKey: "administration", Icon: UserCheck },
   { to: "/admin/attendance", label: "Attendance", key: "attendance", Icon: CalendarCheck },
   { to: "/admin/offer-letters", label: "Offer Letters", key: "offer_letters", altKey: "offerLetters", Icon: FileSignature },

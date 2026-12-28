@@ -3,22 +3,33 @@ import AdminAppLayout from '../layouts/AdminAppLayout';
 import api from '../../services/api';
 
 export default function AdminReportsPage() {
-  const [reportType, setReportType] = useState('attendance');
+  const [reportType, setReportType] = useState('sales_funnel');
   const [dateRange, setDateRange] = useState('month');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [funnelSummary, setFunnelSummary] = useState(null);
   const [reportData, setReportData] = useState([]);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     fetchReport();
-  }, [reportType, dateRange]);
+  }, [reportType, dateRange, startDate, endDate]);
 
   const fetchReport = async () => {
     setLoading(true);
     try {
-      let endpoint = `/reports/details?type=${reportType}&range=${dateRange}`;
-      const res = await api.get(endpoint);
-      const data = res.data?.reports || res.data?.records || res.data?.data || [];
-      setReportData(Array.isArray(data) ? data : []);
+      const dateQs = `${startDate ? `&startDate=${startDate}` : ''}${endDate ? `&endDate=${endDate}` : ''}`;
+      if (reportType === 'sales_funnel') {
+        const res = await api.get(`/sales-funnel/reports?range=${dateRange}${dateQs}`);
+        setFunnelSummary(res.data?.summary || res.data?.data || null);
+        setReportData(Array.isArray(res.data?.records) ? res.data.records : []);
+      } else {
+        setFunnelSummary(null);
+        const endpoint = `/reports/details?type=${reportType}&range=${dateRange}${dateQs}`;
+        const res = await api.get(endpoint);
+        const data = res.data?.reports || res.data?.records || res.data?.data || [];
+        setReportData(Array.isArray(data) ? data : []);
+      }
     } catch (err) {
       console.error('Error fetching report:', err);
       setReportData([]);
@@ -48,8 +59,9 @@ export default function AdminReportsPage() {
     <AdminAppLayout title="Reports & Analytics Hub">
       {/* Controls Bar */}
       <div style={styles.controlsBar}>
-        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', flex: 1 }}>
+        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', flex: 1, alignItems: 'center' }}>
           <select value={reportType} onChange={(e) => setReportType(e.target.value)} style={styles.select}>
+            <option value="sales_funnel">Sales Funnel Report</option>
             <option value="attendance">Attendance & Timesheet Report</option>
             <option value="payroll">Payroll & Compensation Report</option>
             <option value="crm">CRM Lead Conversion Report</option>
@@ -62,12 +74,37 @@ export default function AdminReportsPage() {
             <option value="quarter">This Quarter</option>
             <option value="year">This Year</option>
           </select>
+
+          <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} style={styles.select} title="Start Date" />
+          <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} style={styles.select} title="End Date" />
         </div>
 
         <button onClick={handleExportCSV} style={styles.primaryBtn}>
           📥 Export CSV Report
         </button>
       </div>
+
+      {reportType === 'sales_funnel' && funnelSummary && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(175px, 1fr))', gap: 12, marginBottom: 16 }}>
+          {[
+            { label: 'Total Leads', val: funnelSummary.totalLeads },
+            { label: 'Qualified Leads', val: funnelSummary.qualifiedLeads },
+            { label: 'Not Qualified', val: funnelSummary.notQualifiedLeads },
+            { label: 'Floor Plans Uploaded', val: funnelSummary.floorPlansUploaded },
+            { label: 'BOQs Created', val: funnelSummary.boqsCreated },
+            { label: 'Presentations Shared', val: funnelSummary.presentationsShared },
+            { label: 'Negotiation Leads', val: funnelSummary.negotiationLeads },
+            { label: 'Won Leads', val: funnelSummary.wonLeads },
+            { label: 'Lost Leads', val: funnelSummary.lostLeads },
+            { label: 'Total Business Value', val: `₹${Math.round(Number(funnelSummary.totalBusinessValue || 0)).toLocaleString('en-IN')}` },
+          ].map((m) => (
+            <div key={m.label} style={{ background: '#FFFFFF', border: '1px solid #E9E1D0', borderRadius: 12, padding: '12px 14px' }}>
+              <div style={{ fontSize: 11.5, color: '#716B60', fontWeight: 600 }}>{m.label}</div>
+              <div style={{ fontSize: 18, fontWeight: 700, color: '#8A6D1B', marginTop: 4 }}>{m.val ?? 0}</div>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Report Data Card */}
       <div style={styles.tableCard}>

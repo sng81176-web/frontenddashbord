@@ -62,7 +62,10 @@ const AdminAttendancePage = lazy(
 );
 const AdminPayrollPage = lazy(() => import("./admin/pages/AdminPayrollPage"));
 const AdminCRMPage = lazy(() => import("./admin/pages/AdminCRMPage"));
+const AdminSalesFunnelPage = lazy(() => import("./admin/pages/AdminSalesFunnelPage"));
 const AdminSitesPage = lazy(() => import("./admin/pages/AdminSitesPage"));
+const AdminProjectsManagementPage = lazy(() => import("./admin/pages/AdminProjectsManagementPage"));
+const AdminDipPage = lazy(() => import("./admin/pages/AdminDipPage"));
 const AdminTransactionsPage = lazy(
   () => import("./admin/pages/AdminTransactionsPage"),
 );
@@ -654,13 +657,88 @@ export default function App() {
                 }
               />
               <Route
+                path="/admin/sales-funnel"
+                element={
+                  <AdminProtectedRoute
+                    permissionKey="crm_leads"
+                    altPermissionKey="crm"
+                  >
+                    <AdminSalesFunnelPage initialStage="NEW" />
+                  </AdminProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/sales-funnel/new-lead"
+                element={
+                  <AdminProtectedRoute permissionKey="crm_leads" altPermissionKey="crm">
+                    <AdminSalesFunnelPage initialStage="NEW" />
+                  </AdminProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/sales-funnel/qualified"
+                element={
+                  <AdminProtectedRoute permissionKey="crm_leads" altPermissionKey="crm">
+                    <AdminSalesFunnelPage initialStage="QUALIFIED" />
+                  </AdminProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/sales-funnel/not-qualified"
+                element={
+                  <AdminProtectedRoute permissionKey="crm_leads" altPermissionKey="crm">
+                    <AdminSalesFunnelPage initialStage="NOT_QUALIFIED" />
+                  </AdminProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/sales-funnel/floor-plan-updated"
+                element={
+                  <AdminProtectedRoute permissionKey="crm_leads" altPermissionKey="crm">
+                    <AdminSalesFunnelPage initialStage="FLOOR_PLAN_UPDATED" />
+                  </AdminProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/sales-funnel/boq-presentation"
+                element={
+                  <AdminProtectedRoute permissionKey="crm_leads" altPermissionKey="crm">
+                    <AdminSalesFunnelPage initialStage="BOQ_SHARED" />
+                  </AdminProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/sales-funnel/negotiation"
+                element={
+                  <AdminProtectedRoute permissionKey="crm_leads" altPermissionKey="crm">
+                    <AdminSalesFunnelPage initialStage="NEGOTIATION" />
+                  </AdminProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/sales-funnel/won"
+                element={
+                  <AdminProtectedRoute permissionKey="crm_leads" altPermissionKey="crm">
+                    <AdminSalesFunnelPage initialStage="WON" />
+                  </AdminProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/sales-funnel/lost"
+                element={
+                  <AdminProtectedRoute permissionKey="crm_leads" altPermissionKey="crm">
+                    <AdminSalesFunnelPage initialStage="LOST" />
+                  </AdminProtectedRoute>
+                }
+              />
+              <Route
                 path="/admin/crm/leads"
                 element={
                   <AdminProtectedRoute
                     permissionKey="crm_leads"
                     altPermissionKey="crm"
                   >
-                    <AdminCRMPage activeTab="leads" />
+                    <AdminSalesFunnelPage />
                   </AdminProtectedRoute>
                 }
               />
@@ -723,7 +801,29 @@ export default function App() {
                     permissionKey="sites"
                     altPermissionKey="crm_customers"
                   >
-                    <AdminSitesPage />
+                    <AdminProjectsManagementPage />
+                  </AdminProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/projects-management"
+                element={
+                  <AdminProtectedRoute
+                    permissionKey="sites"
+                    altPermissionKey="crm_customers"
+                  >
+                    <AdminProjectsManagementPage />
+                  </AdminProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/dip"
+                element={
+                  <AdminProtectedRoute
+                    permissionKey="projects"
+                    altPermissionKey="sites"
+                  >
+                    <AdminDipPage />
                   </AdminProtectedRoute>
                 }
               />

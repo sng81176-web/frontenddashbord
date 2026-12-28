@@ -5,7 +5,7 @@ export const ERP_THEME = {
   brandName: "ARU Home Solutions",
   brandShort: "ARU HOME SOLUTIONS",
   tagline: "Build • Design • Transform",
-  supportPhone: "+91 9993048044",
+  supportPhone: "+91 9560095641",
 
   colors: {
     canvas: "#FAF6EE",

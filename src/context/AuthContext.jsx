@@ -5,7 +5,7 @@ import api, { SOCKET_URL, getPortalScopeFromPath, getPortalKeys } from '../servi
 
 const AuthContext = createContext(null);
 
-const SUPER_EMAIL = 'alterakitcheninteriorr@gmail.com';
+const SUPER_EMAIL = 'admin@aruhomesolutions.com';
 
 const isSuperUserObj = (u) =>
   u?.role === 'SUPER_ADMIN' ||

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { io } from "socket.io-client";
 import { PREDEFINED_ACCESSORIES } from "../constants/predefinedAccessories";
 import api, { SOCKET_URL } from "../services/api";
@@ -317,6 +317,9 @@ export default function QuotationModule({
   basePath = "/quotations",
 }) {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const [linkedLeadId, setLinkedLeadId] = useState(searchParams.get("leadId") || "");
+  const [linkedCustomerId, setLinkedCustomerId] = useState(searchParams.get("customerId") || "");
   const [activeTab, setActiveTab] = useState("quotations"); // 'quotations', 'revisions', 'invoices'
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -364,6 +367,30 @@ export default function QuotationModule({
   const [projectTitle, setProjectTitle] = useState("");
   const [projectType, setProjectType] = useState("Residential Interior");
   const [siteLocation, setSiteLocation] = useState("");
+
+  useEffect(() => {
+    const qLeadId = searchParams.get("leadId");
+    const qCustomerId = searchParams.get("customerId");
+    if (!qLeadId) return;
+    setLinkedLeadId(qLeadId);
+    if (qCustomerId) setLinkedCustomerId(qCustomerId);
+    api
+      .get(`/sales-funnel/leads/${qLeadId}`)
+      .then((res) => {
+        const l = res.data?.lead || res.data?.data;
+        if (!l) return;
+        setClientName(l.name || l.fullName || "");
+        setClientPhone(l.phone || "");
+        setClientEmail(l.email || "");
+        setClientAddress(l.propertyDetails || l.address || "");
+        setSiteLocation(l.propertyDetails || l.location || "");
+        setProjectTitle(l.requirement || `${l.name || l.fullName} Interior BOQ`);
+        if (l.customer?.id) setLinkedCustomerId(l.customer.id);
+        setFormStep(1);
+        setShowCreateModal(true);
+      })
+      .catch(() => {});
+  }, [searchParams]);
 
   // Step 2 Form
   const [roomCategories, setRoomCategories] = useState(DEFAULT_ROOMS);
@@ -1914,6 +1941,8 @@ export default function QuotationModule({
       }
 
       const payloadObj = {
+        leadId: linkedLeadId || undefined,
+        customerId: linkedCustomerId || undefined,
         client: {
           name: clientName.trim(),
           company: clientCompany.trim(),
