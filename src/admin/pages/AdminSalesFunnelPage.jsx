@@ -654,6 +654,29 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
                               >
                                 Move to Negotiation <ArrowRight size={13} />
                               </button>
+                              <button
+                                type="button"
+                                className="btn btn-primary"
+                                style={{ ...styles.smBtn, background: "#15803D", borderColor: "#15803D", color: "#FFFFFF" }}
+                                onClick={() =>
+                                  setWonModal({
+                                    open: true,
+                                    lead: l,
+                                    finalValue: String(l.boqDetails?.amount || l.estimatedValue || ""),
+                                    loading: false,
+                                  })
+                                }
+                              >
+                                <Award size={13} /> WON
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-secondary"
+                                style={{ ...styles.smBtn, color: "#B91C1C", borderColor: "#FECACA" }}
+                                onClick={() => handleStatusChange(l, "LOST")}
+                              >
+                                <XCircle size={13} /> LOST
+                              </button>
                             </>
                           )}
 
