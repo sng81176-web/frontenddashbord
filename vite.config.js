@@ -13,7 +13,8 @@ export default defineConfig({
       output: {
         manualChunks: {
           vendor: ['react', 'react-dom', 'react-router-dom'],
-          utils: ['axios', 'socket.io-client', 'qrcode.react']
+          utils: ['axios', 'socket.io-client', 'qrcode.react'],
+          charts: ['recharts'],
         }
       }
     }

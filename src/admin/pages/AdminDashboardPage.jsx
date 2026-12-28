@@ -1,6 +1,5 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, lazy, Suspense } from "react";
 import { useNavigate } from "react-router-dom";
-import { io } from "socket.io-client";
 import {
   Users,
   CalendarPlus,
@@ -18,14 +17,17 @@ import {
 } from "lucide-react";
 import AdminAppLayout from "../layouts/AdminAppLayout";
 import KpiStatCard from "../components/dashboard/KpiStatCard";
-import GroupedBarChartCard from "../components/dashboard/GroupedBarChartCard";
-import AttendanceDonutCard from "../components/dashboard/AttendanceDonutCard";
 import EmployeePerformanceCard from "../components/dashboard/EmployeePerformanceCard";
 import CompletedSitesCard from "../components/dashboard/CompletedSitesCard";
 import RecentActivityCard from "../components/dashboard/RecentActivityCard";
-import api, { SOCKET_URL } from "../../services/api";
+import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
 import { ERP_THEME } from "../../constants/theme";
+
+const GroupedBarChartCard = lazy(() => import("../components/dashboard/GroupedBarChartCard"));
+const AttendanceDonutCard = lazy(() => import("../components/dashboard/AttendanceDonutCard"));
+
+const DASHBOARD_CACHE_PREFIX = "aru_dashboard_cache_";
 
 const { colors } = ERP_THEME;
 
@@ -34,15 +36,29 @@ export default function AdminDashboardPage() {
   const navigate = useNavigate();
   const isSuper = isSuperAdmin || user?.role === "SUPER_ADMIN";
 
-  const [stats, setStats] = useState(null);
-  const [txnSummary, setTxnSummary] = useState(null);
-  const [loading, setLoading] = useState(true);
   const [dateRange, setDateRange] = useState("30d");
+  const [stats, setStats] = useState(() => {
+    try {
+      const cached = sessionStorage.getItem(`${DASHBOARD_CACHE_PREFIX}30d`);
+      return cached ? JSON.parse(cached).stats || null : null;
+    } catch {
+      return null;
+    }
+  });
+  const [txnSummary, setTxnSummary] = useState(() => {
+    try {
+      const cached = sessionStorage.getItem(`${DASHBOARD_CACHE_PREFIX}30d`);
+      return cached ? JSON.parse(cached).txnSummary || null : null;
+    } catch {
+      return null;
+    }
+  });
+  const [loading, setLoading] = useState(() => !stats);
   const [todayAttendance, setTodayAttendance] = useState([]);
-  const [recentActivities, setRecentActivities] = useState([]);
+  const [recentActivities, setRecentActivities] = useState(() => stats?.recentActivities || []);
 
   const fetchDashboardData = useCallback(async (isInitial = false) => {
-    if (isInitial) setLoading(true);
+    if (isInitial && !stats) setLoading(true);
     const todayStr = new Date().toISOString().split("T")[0];
 
     const [statsResult, attResult, txnResult] = await Promise.allSettled([
@@ -51,8 +67,12 @@ export default function AdminDashboardPage() {
       api.get(`/transactions/summary?range=${dateRange}`),
     ]);
 
+    let nextStats = null;
+    let nextTxn = null;
+
     if (statsResult.status === "fulfilled") {
       const d = statsResult.value.data?.data || statsResult.value.data || {};
+      nextStats = d;
       setStats(d);
       if (Array.isArray(d.recentActivities) && d.recentActivities.length > 0) {
         setRecentActivities(d.recentActivities);
@@ -70,7 +90,19 @@ export default function AdminDashboardPage() {
     }
 
     if (txnResult.status === "fulfilled") {
-      setTxnSummary(txnResult.value.data?.data || null);
+      nextTxn = txnResult.value.data?.data || null;
+      setTxnSummary(nextTxn);
+    }
+
+    if (nextStats || nextTxn) {
+      try {
+        sessionStorage.setItem(
+          `${DASHBOARD_CACHE_PREFIX}${dateRange}`,
+          JSON.stringify({ stats: nextStats, txnSummary: nextTxn, ts: Date.now() })
+        );
+      } catch {
+        // ignore storage quota errors
+      }
     }
 
     setLoading(false);
@@ -79,22 +111,21 @@ export default function AdminDashboardPage() {
   useEffect(() => {
     fetchDashboardData(true);
 
-    let socket;
-    try {
-      socket = io(SOCKET_URL, { autoConnect: true, reconnectionAttempts: 5 });
-      const handleUpdate = () => fetchDashboardData(false);
-      socket.on("dashboard_updated", handleUpdate);
-      socket.on("attendance_updated", handleUpdate);
-      socket.on("transaction_created", handleUpdate);
-      socket.on("crm_updated", handleUpdate);
-      socket.on("quotation_updated", handleUpdate);
-    } catch {
-      // Ignore socket errors when offline
-    }
+    const handleEntityUpdate = () => {
+      if (typeof document === "undefined" || !document.hidden) {
+        fetchDashboardData(false);
+      }
+    };
+    window.addEventListener("ems_entity_changed", handleEntityUpdate);
 
-    const interval = setInterval(() => fetchDashboardData(false), 15000);
+    const interval = setInterval(() => {
+      if (typeof document === "undefined" || !document.hidden) {
+        fetchDashboardData(false);
+      }
+    }, 60000);
+
     return () => {
-      if (socket) socket.disconnect();
+      window.removeEventListener("ems_entity_changed", handleEntityUpdate);
       clearInterval(interval);
     };
   }, [fetchDashboardData]);
@@ -351,42 +382,50 @@ export default function AdminDashboardPage() {
         </div>
 
         {/* Analytics & Charts Section */}
-        <div className="erp-charts-row" style={styles.chartsRow}>
-          <GroupedBarChartCard
-            title="Monthly Sales Target vs Achievement"
-            Icon={BarChart3}
-            primaryLabel="Target"
-            secondaryLabel="Achievement"
-            data={salesChartData}
-          />
-          <GroupedBarChartCard
-            title="Expenses and Profit Overview"
-            Icon={TrendingUp}
-            primaryLabel="Expenses"
-            secondaryLabel="Profit"
-            data={expensesProfitData}
-            valueSuffix="L"
-          />
-        </div>
+        <Suspense
+          fallback={
+            <div style={{ padding: 24, textAlign: "center", color: colors.textMuted, fontSize: 13 }}>
+              Loading analytics charts...
+            </div>
+          }
+        >
+          <div className="erp-charts-row" style={styles.chartsRow}>
+            <GroupedBarChartCard
+              title="Monthly Sales Target vs Achievement"
+              Icon={BarChart3}
+              primaryLabel="Target"
+              secondaryLabel="Achievement"
+              data={salesChartData}
+            />
+            <GroupedBarChartCard
+              title="Expenses and Profit Overview"
+              Icon={TrendingUp}
+              primaryLabel="Expenses"
+              secondaryLabel="Profit"
+              data={expensesProfitData}
+              valueSuffix="L"
+            />
+          </div>
 
-        {/* Bottom 4 Dashboard Widgets */}
-        <div className="erp-bottom-row" style={styles.bottomRow}>
-          <AttendanceDonutCard
-            rate={attendancePct}
-            present={presentToday}
-            absent={absentToday}
-            onLeave={onLeaveToday}
-            onClick={() => navigate("/admin/attendance")}
-          />
-          <EmployeePerformanceCard performers={topPerformers} />
-          <CompletedSitesCard
-            completedCount={completedSites}
-            growth="+15%"
-            completionRate={95}
-            locationLabel="Faridabad"
-          />
-          <RecentActivityCard activities={recentActivities} />
-        </div>
+          {/* Bottom 4 Dashboard Widgets */}
+          <div className="erp-bottom-row" style={styles.bottomRow}>
+            <AttendanceDonutCard
+              rate={attendancePct}
+              present={presentToday}
+              absent={absentToday}
+              onLeave={onLeaveToday}
+              onClick={() => navigate("/admin/attendance")}
+            />
+            <EmployeePerformanceCard performers={topPerformers} />
+            <CompletedSitesCard
+              completedCount={completedSites}
+              growth="+15%"
+              completionRate={95}
+              locationLabel="Faridabad"
+            />
+            <RecentActivityCard activities={recentActivities} />
+          </div>
+        </Suspense>
       </div>
 
       <style>{`

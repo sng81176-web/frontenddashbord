@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
+import api from "../../services/api";
 
 function EyeIcon({ visible }) {
   return visible ? (
@@ -46,6 +47,7 @@ export default function AdminLoginPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
+    api.get("/health").catch(() => {});
     const params = new URLSearchParams(window.location.search);
     const invite = params.get("invite");
     if (invite) {
