@@ -51,6 +51,10 @@ export default function AdminCRMPage({ activeTab = 'leads', leadId = null }) {
   const [leads, setLeads] = useState([]);
   const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [currentTab, setCurrentTab] = useState(activeTab || 'leads');
+  const [projectsOverview, setProjectsOverview] = useState({ summary: {}, projects: [], sites: [] });
+  const [projectsLoading, setProjectsLoading] = useState(false);
+  const [projectsSearch, setProjectsSearch] = useState('');
 
   // Filters
   const [searchTerm, setSearchTerm] = useState('');
@@ -71,8 +75,17 @@ export default function AdminCRMPage({ activeTab = 'leads', leadId = null }) {
   });
 
   useEffect(() => {
+    setCurrentTab(activeTab || 'leads');
+  }, [activeTab]);
+
+  useEffect(() => {
     fetchLeads();
     fetchEmployees();
+    fetchProjectsOverview();
+
+    const handleEntityChange = () => fetchProjectsOverview();
+    window.addEventListener('ems_entity_changed', handleEntityChange);
+    return () => window.removeEventListener('ems_entity_changed', handleEntityChange);
   }, []);
 
   useEffect(() => {
@@ -102,6 +115,20 @@ export default function AdminCRMPage({ activeTab = 'leads', leadId = null }) {
       setEmployees(res.data?.employees || res.data?.data || []);
     } catch {
       setEmployees([]);
+    }
+  };
+
+  const fetchProjectsOverview = async () => {
+    setProjectsLoading(true);
+    try {
+      const res = await api.get('/crm/projects-overview');
+      if (res.data?.data) {
+        setProjectsOverview(res.data.data);
+      }
+    } catch (err) {
+      console.warn('Error fetching CRM projects overview:', err?.message);
+    } finally {
+      setProjectsLoading(false);
     }
   };
 
@@ -182,12 +209,15 @@ export default function AdminCRMPage({ activeTab = 'leads', leadId = null }) {
       {/* Navigation Tabs */}
       <div style={styles.tabHeader}>
         {canViewLeads && (
-          <button onClick={() => navigate('/admin/crm/leads')} style={{ ...styles.tabBtn, ...(activeTab === 'leads' ? styles.tabBtnActive : {}) }}>
+          <button onClick={() => { setCurrentTab('leads'); navigate('/admin/crm/leads'); }} style={{ ...styles.tabBtn, ...(currentTab === 'leads' ? styles.tabBtnActive : {}) }}>
             👥 Lead Pipeline & Directory ({leads.length})
           </button>
         )}
+        <button onClick={() => setCurrentTab('projects')} style={{ ...styles.tabBtn, ...(currentTab === 'projects' ? styles.tabBtnActive : {}) }}>
+          🏗️ Clients & Projects Management ({(projectsOverview.projects?.length || 0) + (projectsOverview.sites?.length || 0)})
+        </button>
         {canViewFollowups && (
-          <button onClick={() => navigate('/admin/crm/followups')} style={{ ...styles.tabBtn, ...(activeTab === 'followups' ? styles.tabBtnActive : {}) }}>
+          <button onClick={() => { setCurrentTab('followups'); navigate('/admin/crm/followups'); }} style={{ ...styles.tabBtn, ...(currentTab === 'followups' ? styles.tabBtnActive : {}) }}>
             📞 Follow-ups Schedule
           </button>
         )}
@@ -229,7 +259,7 @@ export default function AdminCRMPage({ activeTab = 'leads', leadId = null }) {
       )}
 
       {/* Main Pipeline Table */}
-      {!leadId && (
+      {!leadId && currentTab !== 'projects' && (
         <div>
           {/* 11-Stage Pipeline Pill Bar */}
           <div
@@ -445,6 +475,144 @@ export default function AdminCRMPage({ activeTab = 'leads', leadId = null }) {
           </div>
         </div>
       )}
+
+      {/* Clients & Projects Management Tab */}
+      {!leadId && currentTab === 'projects' && (() => {
+        const q = projectsSearch.trim().toLowerCase();
+        const projList = (projectsOverview.projects || []).filter((p) =>
+          !q ||
+          (p.name || '').toLowerCase().includes(q) ||
+          (p.customer?.fullName || '').toLowerCase().includes(q) ||
+          (p.location || '').toLowerCase().includes(q)
+        );
+        const siteList = (projectsOverview.sites || []).filter((s) =>
+          !q ||
+          (s.siteName || '').toLowerCase().includes(q) ||
+          (s.siteCode || '').toLowerCase().includes(q) ||
+          (s.client?.fullName || '').toLowerCase().includes(q) ||
+          (s.location || '').toLowerCase().includes(q)
+        );
+        const sum = projectsOverview.summary || {};
+
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div style={styles.summaryStrip}>
+              <SummaryBox label="Total Projects" val={sum.totalProjects || 0} color="#C49A32" />
+              <SummaryBox label="Active Projects" val={sum.activeProjects || 0} color="#A77B16" />
+              <SummaryBox label="Completed / Handover" val={sum.completedProjects || 0} color="#15803D" />
+              <SummaryBox label="Total Value" val={`₹${Number(sum.totalBudget || 0).toLocaleString('en-IN')}`} color="#8A6D1B" />
+            </div>
+
+            <div style={styles.controlsBar}>
+              <input
+                type="text"
+                placeholder="Search project, site, client name, location..."
+                value={projectsSearch}
+                onChange={(e) => setProjectsSearch(e.target.value)}
+                style={{ ...styles.searchInput, flex: 1 }}
+              />
+              <button onClick={fetchProjectsOverview} style={styles.secondaryBtn}>
+                🔄 Refresh
+              </button>
+              <button onClick={() => navigate('/admin/sites')} style={styles.primaryBtn}>
+                Open Projects Management →
+              </button>
+            </div>
+
+            <div style={styles.tableCard}>
+              {projectsLoading ? (
+                <div style={{ padding: 40, textAlign: 'center', color: '#64748B' }}>Loading Projects Management data...</div>
+              ) : projList.length === 0 && siteList.length === 0 ? (
+                <div style={{ padding: 40, textAlign: 'center', color: '#94A3B8' }}>No projects or sites found yet.</div>
+              ) : (
+                <div style={{ overflowX: 'auto' }}>
+                  <table style={styles.table}>
+                    <thead>
+                      <tr style={styles.thRow}>
+                        <th style={styles.th}>Project / Site</th>
+                        <th style={styles.th}>Client</th>
+                        <th style={styles.th}>Manager</th>
+                        <th style={styles.th}>Production / Site</th>
+                        <th style={styles.th}>Progress</th>
+                        <th style={styles.th}>Status</th>
+                        <th style={styles.th}>Budget</th>
+                        <th style={styles.th}>Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {projList.map((p) => (
+                        <tr key={`proj-${p.id}`} style={styles.tr}>
+                          <td style={styles.td}>
+                            <div style={{ fontWeight: 700, color: '#0F172A' }}>{p.name}</div>
+                            <div style={{ fontSize: 11.5, color: '#64748B' }}>{p.location}</div>
+                          </td>
+                          <td style={styles.td}>
+                            <div style={{ fontWeight: 600 }}>{p.customer?.fullName || '—'}</div>
+                            <div style={{ fontSize: 11.5, color: '#64748B' }}>{p.customer?.phone || p.customer?.email || ''}</div>
+                          </td>
+                          <td style={styles.td}>{p.managerName}</td>
+                          <td style={styles.td}>
+                            <div style={{ fontSize: 12 }}>Prod: <b>{p.productionApproved}/7</b></div>
+                            <div style={{ fontSize: 12 }}>Site: <b>{p.siteApproved}/7</b></div>
+                          </td>
+                          <td style={styles.td}>
+                            <div style={{ fontSize: 12, fontWeight: 700, color: '#8A6D1B' }}>{p.progressPercent}%</div>
+                            <div style={{ width: 80, height: 6, background: '#FBF4E3', borderRadius: 99, overflow: 'hidden', marginTop: 4 }}>
+                              <div style={{ width: `${p.progressPercent}%`, height: '100%', background: '#C49A32' }} />
+                            </div>
+                          </td>
+                          <td style={styles.td}>
+                            <span style={{ padding: '4px 8px', borderRadius: 6, fontSize: 11.5, fontWeight: 700, background: p.status === 'COMPLETED' ? '#DCFCE7' : '#FBF4E3', color: p.status === 'COMPLETED' ? '#15803D' : '#8A6D1B' }}>
+                              {p.status}
+                            </span>
+                          </td>
+                          <td style={{ ...styles.td, fontWeight: 700 }}>₹{Number(p.budget || 0).toLocaleString('en-IN')}</td>
+                          <td style={styles.td}>
+                            <button onClick={() => navigate('/admin/sites')} style={styles.actionBtn}>
+                              View Project
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                      {siteList.map((s) => (
+                        <tr key={`site-${s.id}`} style={styles.tr}>
+                          <td style={styles.td}>
+                            <div style={{ fontWeight: 700, color: '#0F172A' }}>{s.siteCode ? `${s.siteCode} · ` : ''}{s.siteName}</div>
+                            <div style={{ fontSize: 11.5, color: '#64748B' }}>{s.location}</div>
+                          </td>
+                          <td style={styles.td}>
+                            <div style={{ fontWeight: 600 }}>{s.client?.fullName || '—'}</div>
+                            <div style={{ fontSize: 11.5, color: '#64748B' }}>{s.client?.phone || s.client?.email || ''}</div>
+                          </td>
+                          <td style={styles.td}>{s.managerName}</td>
+                          <td style={styles.td}><span style={{ fontSize: 12, color: '#64748B' }}>Site Record</span></td>
+                          <td style={styles.td}>
+                            <div style={{ fontSize: 12, fontWeight: 700, color: '#8A6D1B' }}>{s.overallProgress}%</div>
+                            <div style={{ width: 80, height: 6, background: '#FBF4E3', borderRadius: 99, overflow: 'hidden', marginTop: 4 }}>
+                              <div style={{ width: `${s.overallProgress}%`, height: '100%', background: '#C49A32' }} />
+                            </div>
+                          </td>
+                          <td style={styles.td}>
+                            <span style={{ padding: '4px 8px', borderRadius: 6, fontSize: 11.5, fontWeight: 700, background: s.status === 'COMPLETED' ? '#DCFCE7' : '#FBF4E3', color: s.status === 'COMPLETED' ? '#15803D' : '#8A6D1B' }}>
+                              {s.status}
+                            </span>
+                          </td>
+                          <td style={{ ...styles.td, fontWeight: 700 }}>₹{Number(s.projectBudget || 0).toLocaleString('en-IN')}</td>
+                          <td style={styles.td}>
+                            <button onClick={() => navigate('/admin/sites')} style={styles.actionBtn}>
+                              View Site
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Modal for Add Lead */}
       {showAddModal && (
