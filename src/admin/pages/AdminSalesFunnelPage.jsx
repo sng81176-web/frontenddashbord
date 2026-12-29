@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, Fragment } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Plus,
@@ -15,6 +15,9 @@ import {
   ArrowRight,
   Presentation,
   Award,
+  MapPin,
+  Home,
+  Calendar,
 } from "lucide-react";
 import AdminAppLayout from "../layouts/AdminAppLayout";
 import ConfirmModal from "../../components/ConfirmModal";
@@ -32,6 +35,106 @@ const STAGES = [
   { key: "NEGOTIATION", slug: "negotiation", label: "Negotiation" },
   { key: "WON", slug: "won", label: "Won" },
   { key: "LOST", slug: "lost", label: "Lost" },
+];
+
+const PROPERTY_TYPES = [
+  "1 BHK",
+  "2 BHK",
+  "3 BHK",
+  "4 BHK",
+  "Penthouse",
+  "Independent Builder Floor",
+  "Duplex",
+  "Builder Floor",
+];
+
+const PROJECT_TYPES = [
+  "Full Home Interiors",
+  "Modular Kitchen",
+  "Wardrobe",
+  "Renovation",
+  "Commercial Interior",
+  "Civil Works",
+];
+
+const LEAD_SOURCES = [
+  "Facebook Ads",
+  "Instagram",
+  "Google Ads",
+  "Website",
+  "Referral",
+  "Walk In",
+  "Others",
+];
+
+const LEAD_SUB_STATUSES = [
+  { value: "Active", dot: "#16A34A", bg: "#ECFDF5", color: "#15803D" },
+  { value: "CNP (Call Not Picked)", dot: "#D97706", bg: "#FEF3C7", color: "#92400E" },
+  { value: "Fake Lead", dot: "#DC2626", bg: "#FEE2E2", color: "#B91C1C" },
+  { value: "Duplicate", dot: "#9CA3AF", bg: "#F3F4F6", color: "#4B5563" },
+  { value: "Not Interested", dot: "#111827", bg: "#E5E7EB", color: "#111827" },
+];
+
+const AVAILABILITY_OPTIONS = [
+  "Weekends",
+  "Weekdays",
+  "Anytime",
+  "Morning",
+  "Evening",
+  "By Appointment",
+];
+
+const INDIAN_CITIES = [
+  "Agra", "Ahmedabad", "Aizawl", "Ajmer", "Akola", "Aligarh", "Alwar", "Ambala", "Amravati", "Amritsar",
+  "Anand", "Anantapur", "Anantnag", "Ankleshwar", "Asansol", "Aurangabad", "Ayodhya", "Azamgarh",
+  "Baddi", "Bahadurgarh", "Ballari", "Balasore", "Ballia", "Balrampur", "Banda", "Bankura", "Baramati",
+  "Baran", "Baraut", "Bareilly", "Barmer", "Barnala", "Barpeta", "Bathinda", "Beawar", "Begusarai",
+  "Belgaum", "Bengaluru", "Berhampur", "Bettiah", "Betul", "Bhagalpur", "Bharatpur", "Bharuch",
+  "Bhavnagar", "Bhilai", "Bhilwara", "Bhimavaram", "Bhiwadi", "Bhiwandi", "Bhiwani", "Bhopal",
+  "Bhubaneswar", "Bhuj", "Bikaner", "Bilaspur", "Bokaro", "Bongaigaon", "Bulandshahr", "Burhanpur",
+  "Calicut", "Chandigarh", "Chandrapur", "Changanassery", "Charkhi Dadri", "Chhindwara", "Chikkamagaluru",
+  "Chitradurga", "Chittoor", "Churu", "Coimbatore", "Cooch Behar", "Cuddalore", "Cuttack",
+  "Daman", "Darbhanga", "Darjeeling", "Davanagere", "Dehradun", "Dehri", "Delhi", "Deoria", "Dewas",
+  "Dhanbad", "Dharamshala", "Dharmapuri", "Dholpur", "Dhule", "Dibrugarh", "Dimapur", "Dindigul",
+  "Durg", "Durgapur", "Dwarka",
+  "Erode", "Eluru", "Etah", "Etawah",
+  "Faridabad", "Fatehabad", "Fatehpur", "Firozabad", "Firozpur", "Forbesganj",
+  "Gandhidham", "Gandhinagar", "Gangtok", "Gaya", "Ghaziabad", "Giridih", "Godhra", "Gondia",
+  "Gorakhpur", "Greater Noida", "Gudivada", "Guntur", "Gurugram", "Guwahati", "Gwalior",
+  "Haldia", "Haldwani", "Hamirpur", "Hanumangarh", "Hapur", "Haridwar", "Hassan", "Hathras",
+  "Hazaribagh", "Hisar", "Hoshiarpur", "Hubballi", "Hyderabad",
+  "Ichalkaranji", "Imphal", "Indore", "Itanagar",
+  "Jabalpur", "Jagdalpur", "Jaipur", "Jaisalmer", "Jalandhar", "Jalgaon", "Jalna", "Jalpaiguri",
+  "Jammu", "Jamnagar", "Jamshedpur", "Jaunpur", "Jhansi", "Jhunjhunu", "Jind", "Jodhpur",
+  "Jorhat", "Junagadh",
+  "Kadapa", "Kakinada", "Kalaburagi", "Kalyan", "Kanchipuram", "Kannur", "Kanpur", "Kapurthala",
+  "Karad", "Karimnagar", "Karnal", "Karur", "Kashipur", "Katihar", "Katni", "Khammam", "Khandwa",
+  "Khanna", "Kishanganj", "Kochi", "Kohima", "Kolhapur", "Kolkata", "Kollam", "Korba", "Kota",
+  "Kottayam", "Kozhikode", "Krishnanagar", "Kullu", "Kurnool", "Kurukshetra",
+  "Latur", "Leh", "Lucknow", "Ludhiana",
+  "Machilipatnam", "Madurai", "Mahbubnagar", "Malappuram", "Malegaon", "Mandi", "Mangalore",
+  "Manesar", "Mandsaur", "Mandya", "Mathura", "Meerut", "Mehsana", "Mirzapur", "Moga", "Mohali",
+  "Moradabad", "Morena", "Motihari", "Mumbai", "Munger", "Muzaffarnagar", "Muzaffarpur", "Mysuru",
+  "Nadiad", "Nagaon", "Nagapattinam", "Nagaur", "Nagpur", "Nainital", "Nanded", "Nandurbar",
+  "Narnaul", "Nashik", "Navi Mumbai", "Navsari", "Nellore", "New Delhi", "Neemuch", "Noida",
+  "Ongole", "Ooty",
+  "Palakkad", "Palanpur", "Palghar", "Palwal", "Panaji", "Panipat", "Panvel", "Parbhani", "Patiala",
+  "Patna", "Pathankot", "Pithoragarh", "Pollachi", "Porbandar", "Port Blair", "Puducherry", "Pune",
+  "Puri", "Purnia",
+  "Raebareli", "Raichur", "Raigarh", "Raipur", "Rajahmundry", "Rajkot", "Rajnandgaon", "Rajpura",
+  "Rampur", "Ranchi", "Ratlam", "Ratnagiri", "Rewa", "Rewari", "Rishikesh", "Rohtak", "Roorkee",
+  "Rourkela", "Rudrapur",
+  "Sagar", "Saharanpur", "Salem", "Samastipur", "Sambalpur", "Sangli", "Sangrur", "Satara", "Satna",
+  "Sehore", "Shahjahanpur", "Shillong", "Shimla", "Shivamogga", "Shivpuri", "Sikar", "Silchar",
+  "Siliguri", "Singrauli", "Sirsa", "Sitamarhi", "Sitapur", "Sivakasi", "Solan", "Solapur",
+  "Sonipat", "Sri Ganganagar", "Srinagar", "Sultanpur", "Surat", "Surendranagar",
+  "Tadepalligudem", "Thane", "Thanjavur", "Thiruvananthapuram", "Thrissur", "Tiruchirappalli",
+  "Tirunelveli", "Tirupati", "Tiruppur", "Tumakuru", "Tinsukia", "Tura",
+  "Udaipur", "Udgir", "Ujjain", "Ulhasnagar", "Unnao", "Una", "Udupi", "Udhampur",
+  "Vadodara", "Valsad", "Vapi", "Varanasi", "Vasai-Virar", "Vellore", "Vijayawada", "Vidisha",
+  "Villupuram", "Visakhapatnam", "Vizianagaram",
+  "Warangal", "Wardha", "Wayanad",
+  "Yamunanagar", "Yavatmal", "Zirakpur",
 ];
 
 const API_ORIGIN = (import.meta.env.VITE_API_URL || "http://localhost:5001/api").replace(/\/api\/?$/, "");
@@ -73,10 +176,18 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
     name: "",
     phone: "",
     email: "",
+    estimatedValue: "",
+    propertyType: "",
+    projectTypes: [],
+    leadSource: "",
+    referralName: "",
+    city: "",
     propertyDetails: "",
     requirement: "",
-    estimatedValue: "",
+    nextFollowUpAt: "",
+    leadSubStatus: "Active",
   });
+  const [citySearch, setCitySearch] = useState("");
   const [viewLead, setViewLead] = useState(null);
   const [deleteModal, setDeleteModal] = useState({ open: false, lead: null, loading: false });
   const [floorPlanModal, setFloorPlanModal] = useState({ open: false, lead: null, file: null, loading: false });
@@ -115,36 +226,108 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
   }, [fetchFunnelLeads]);
 
   const openCreateModal = () => {
-    setLeadForm({ name: "", phone: "", email: "", propertyDetails: "", requirement: "", estimatedValue: "" });
+    setLeadForm({
+      name: "",
+      phone: "",
+      email: "",
+      estimatedValue: "",
+      propertyType: "",
+      projectTypes: [],
+      leadSource: "",
+      referralName: "",
+      city: "",
+      propertyDetails: "",
+      requirement: "",
+      nextFollowUpAt: "",
+      leadSubStatus: "Active",
+    });
+    setCitySearch("");
     setLeadModal({ open: true, mode: "create", id: null });
   };
 
   const openEditModal = (lead) => {
+    const parsedProjectTypes = Array.isArray(lead.projectTypes)
+      ? lead.projectTypes
+      : lead.projectScope
+        ? String(lead.projectScope).split(",").map((s) => s.trim()).filter(Boolean)
+        : [];
     setLeadForm({
       name: lead.name || lead.fullName || "",
       phone: lead.phone || "",
       email: lead.email || "",
-      propertyDetails: lead.propertyDetails || "",
-      requirement: lead.requirement || "",
       estimatedValue: lead.estimatedValue || "",
+      propertyType: lead.propertyType || "",
+      projectTypes: parsedProjectTypes,
+      leadSource: lead.leadSource || lead.source?.name || "",
+      referralName: lead.referralName || "",
+      city: lead.city || lead.location || "",
+      propertyDetails: lead.propertyDetails || "",
+      requirement: lead.notes || lead.requirement || "",
+      nextFollowUpAt: lead.nextFollowUpAt ? new Date(lead.nextFollowUpAt).toISOString().split("T")[0] : "",
+      leadSubStatus: lead.leadSubStatus || "Active",
     });
+    setCitySearch("");
     setLeadModal({ open: true, mode: "edit", id: lead.id || lead._id });
+  };
+
+  const toggleProjectType = (pt) => {
+    setLeadForm((prev) => {
+      const exists = prev.projectTypes.includes(pt);
+      return {
+        ...prev,
+        projectTypes: exists
+          ? prev.projectTypes.filter((item) => item !== pt)
+          : [...prev.projectTypes, pt],
+      };
+    });
   };
 
   const handleSaveLead = async (e) => {
     e.preventDefault();
+    if (!leadForm.city || !leadForm.city.trim()) {
+      showToast("Please select or enter a City.", "error");
+      return;
+    }
     try {
       if (leadModal.mode === "edit" && leadModal.id) {
-        await api.put(`/sales-funnel/leads/${leadModal.id}`, leadForm);
+        const res = await api.put(`/sales-funnel/leads/${leadModal.id}`, leadForm);
+        const updatedLead = res.data?.lead || res.data?.data;
+        if (updatedLead) {
+          setLeads((prev) =>
+            prev.map((item) => ((item.id || item._id) === leadModal.id ? updatedLead : item))
+          );
+        }
         showToast("Lead updated successfully.");
       } else {
-        await api.post("/sales-funnel/leads", leadForm);
+        const res = await api.post("/sales-funnel/leads", leadForm);
+        const createdLead = res.data?.lead || res.data?.data;
+        if (createdLead) {
+          if (activeStage !== "NEW") {
+            setActiveStage("NEW");
+          } else {
+            setLeads((prev) => [createdLead, ...prev]);
+          }
+          setStageCounts((prev) => ({ ...prev, NEW: (prev.NEW || 0) + 1 }));
+        }
         showToast("New lead added to Sales Funnel.");
       }
       setLeadModal({ open: false, mode: "create", id: null });
       fetchFunnelLeads();
     } catch (err) {
       showToast(err.response?.data?.message || "Failed to save lead.", "error");
+    }
+  };
+
+  const handleInlineMetaUpdate = async (lead, patch) => {
+    const lid = lead.id || lead._id;
+    try {
+      await api.put(`/sales-funnel/leads/${lid}`, patch);
+      setLeads((prev) =>
+        prev.map((item) => ((item.id || item._id) === lid ? { ...item, ...patch } : item))
+      );
+      showToast("Lead updated.");
+    } catch (err) {
+      showToast(err.response?.data?.message || "Failed to update lead.", "error");
     }
   };
 
@@ -369,7 +552,7 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
             <Search size={14} color="#716B60" style={{ position: "absolute", left: 10, top: 11 }} />
             <input
               type="text"
-              placeholder="Search name, phone, email, property..."
+              placeholder="Search name, phone, email, city, property..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               style={{ ...styles.input, paddingLeft: 32, marginBottom: 0 }}
@@ -398,9 +581,28 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
                 <tr>
                   <th style={styles.th}>Lead</th>
                   <th style={styles.th}>Contact</th>
-                  <th style={styles.th}>Property &amp; Requirement</th>
+                  <th style={styles.th}>City</th>
+                  <th style={styles.th}>
+                    {(activeStage === "NEW" || activeStage === "QUALIFIED") ? "Requirements (Scope of Work)" : "Property & Requirement"}
+                  </th>
+                  {(activeStage === "NEW" || activeStage === "QUALIFIED") && (
+                    <th style={styles.th}>Configuration</th>
+                  )}
                   {(activeStage === "NEW" || activeStage === "NEGOTIATION" || activeStage === "LOST") && (
                     <th style={styles.th}>Est. Business Value</th>
+                  )}
+                  {activeStage === "NEW" && (
+                    <>
+                      <th style={styles.th}>Next Follow Up Date</th>
+                      <th style={styles.th}>Status</th>
+                    </>
+                  )}
+                  {activeStage === "QUALIFIED" && (
+                    <>
+                      <th style={styles.th}>Exp. Move In Date</th>
+                      <th style={styles.th}>Availability</th>
+                      <th style={styles.th}>Next Follow Up Date</th>
+                    </>
                   )}
                   {activeStage === "WON" && <th style={styles.th}>Final Project Value</th>}
                   {activeStage === "FLOOR_PLAN_UPDATED" && <th style={styles.th}>Floor Plan</th>}
@@ -413,7 +615,9 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
                   <th style={styles.th}>
                     {activeStage === "WON" ? "Conversion Date" : activeStage === "LOST" ? "Lost Date" : "Created Date"}
                   </th>
-                  <th style={styles.th}>Actions</th>
+                  {!(activeStage === "NEW" || activeStage === "QUALIFIED") && (
+                    <th style={styles.th}>Actions</th>
+                  )}
                 </tr>
               </thead>
               <tbody>
@@ -421,8 +625,10 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
                   const lid = l.id || l._id;
                   const fpUrl = resolveFileUrl(l.floorPlanUrl);
                   const presUrl = resolveFileUrl(l.presentationUrl);
+                  const isCardRowStage = activeStage === "NEW" || activeStage === "QUALIFIED";
                   return (
-                    <tr key={lid} style={styles.tr}>
+                    <Fragment key={lid}>
+                    <tr style={{ ...styles.tr, ...(isCardRowStage ? { borderBottom: "none" } : {}) }}>
                       <td style={styles.td}>
                         <div style={{ fontWeight: 700, color: "#8A6D1B" }}>{l.leadNumber || lid.slice(0, 8)}</div>
                         <div style={{ fontWeight: 600 }}>{l.name}</div>
@@ -432,13 +638,114 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
                         <div style={{ fontSize: 12, color: colors.textMuted }}>{l.email || "—"}</div>
                       </td>
                       <td style={styles.td}>
-                        <div style={{ fontWeight: 600 }}>{l.propertyDetails || "—"}</div>
-                        <div style={{ fontSize: 12, color: colors.textMuted }}>{l.requirement || "—"}</div>
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontWeight: 600, color: colors.textPrimary }}>
+                          <MapPin size={13} color="#A77B16" /> {l.city || l.location || "—"}
+                        </span>
                       </td>
+                      <td style={styles.td}>
+                        <div style={{ fontWeight: 600 }}>
+                          {(l.projectTypes?.length ? l.projectTypes.join(", ") : l.requirement) || l.propertyDetails || "—"}
+                        </div>
+                        {!(activeStage === "NEW" || activeStage === "QUALIFIED") && (
+                          <div style={{ fontSize: 12, color: colors.textMuted }}>
+                            {[l.propertyType, l.propertyDetails].filter(Boolean).join(" · ") || "—"}
+                          </div>
+                        )}
+                      </td>
+
+                      {(activeStage === "NEW" || activeStage === "QUALIFIED") && (
+                        <td style={styles.td}>
+                          {l.propertyType ? (
+                            <span style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "4px 10px", borderRadius: 8, background: "#FFFDF7", border: `1px solid ${colors.border}`, fontSize: 12, fontWeight: 700, color: colors.textPrimary }}>
+                              <Home size={12} color="#A77B16" /> {l.propertyType}
+                            </span>
+                          ) : (
+                            "—"
+                          )}
+                        </td>
+                      )}
 
                       {(activeStage === "NEW" || activeStage === "NEGOTIATION" || activeStage === "LOST") && (
                         <td style={{ ...styles.td, fontWeight: 700 }}>{formatINR(l.estimatedValue)}</td>
                       )}
+
+                      {activeStage === "NEW" && (() => {
+                        const subMeta = LEAD_SUB_STATUSES.find((s) => s.value === (l.leadSubStatus || "Active")) || LEAD_SUB_STATUSES[0];
+                        const followVal = l.nextFollowUpAt ? new Date(l.nextFollowUpAt).toISOString().split("T")[0] : "";
+                        return (
+                          <>
+                            <td style={styles.td}>
+                              <div style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "4px 8px", borderRadius: 8, background: "#FFFDF7", border: `1px solid ${colors.border}` }}>
+                                <Calendar size={13} color="#A77B16" />
+                                <input
+                                  type="date"
+                                  value={followVal}
+                                  onChange={(e) => handleInlineMetaUpdate(l, { nextFollowUpAt: e.target.value || null })}
+                                  style={{ border: "none", background: "transparent", fontSize: 12, fontWeight: 600, color: colors.textPrimary, outline: "none", cursor: "pointer" }}
+                                />
+                              </div>
+                            </td>
+                            <td style={styles.td}>
+                              <div style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 8px", borderRadius: 999, background: subMeta.bg, border: `1px solid ${colors.border}` }}>
+                                <span style={{ width: 8, height: 8, borderRadius: "50%", background: subMeta.dot, flexShrink: 0 }} />
+                                <select
+                                  value={l.leadSubStatus || "Active"}
+                                  onChange={(e) => handleInlineMetaUpdate(l, { leadSubStatus: e.target.value })}
+                                  style={{ border: "none", background: "transparent", fontSize: 12, fontWeight: 700, color: subMeta.color, outline: "none", cursor: "pointer" }}
+                                >
+                                  {LEAD_SUB_STATUSES.map((st) => (
+                                    <option key={st.value} value={st.value}>{st.value}</option>
+                                  ))}
+                                </select>
+                              </div>
+                            </td>
+                          </>
+                        );
+                      })()}
+
+                      {activeStage === "QUALIFIED" && (() => {
+                        const moveInVal = l.expectedMoveInDate ? new Date(l.expectedMoveInDate).toISOString().split("T")[0] : "";
+                        const followVal = l.nextFollowUpAt ? new Date(l.nextFollowUpAt).toISOString().split("T")[0] : "";
+                        return (
+                          <>
+                            <td style={styles.td}>
+                              <div style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "4px 8px", borderRadius: 8, background: "#FFFDF7", border: `1px solid ${colors.border}` }}>
+                                <Calendar size={13} color="#A77B16" />
+                                <input
+                                  type="date"
+                                  value={moveInVal}
+                                  onChange={(e) => handleInlineMetaUpdate(l, { expectedMoveInDate: e.target.value || null })}
+                                  style={{ border: "none", background: "transparent", fontSize: 12, fontWeight: 600, color: colors.textPrimary, outline: "none", cursor: "pointer" }}
+                                />
+                              </div>
+                            </td>
+                            <td style={styles.td}>
+                              <div style={{ display: "inline-flex", alignItems: "center", padding: "4px 8px", borderRadius: 8, background: "#FFFDF7", border: `1px solid ${colors.border}` }}>
+                                <select
+                                  value={l.availability || "Weekends"}
+                                  onChange={(e) => handleInlineMetaUpdate(l, { availability: e.target.value })}
+                                  style={{ border: "none", background: "transparent", fontSize: 12, fontWeight: 600, color: colors.textPrimary, outline: "none", cursor: "pointer" }}
+                                >
+                                  {AVAILABILITY_OPTIONS.map((opt) => (
+                                    <option key={opt} value={opt}>{opt}</option>
+                                  ))}
+                                </select>
+                              </div>
+                            </td>
+                            <td style={styles.td}>
+                              <div style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "4px 8px", borderRadius: 8, background: "#FFFDF7", border: `1px solid ${colors.border}` }}>
+                                <Calendar size={13} color="#A77B16" />
+                                <input
+                                  type="date"
+                                  value={followVal}
+                                  onChange={(e) => handleInlineMetaUpdate(l, { nextFollowUpAt: e.target.value || null })}
+                                  style={{ border: "none", background: "transparent", fontSize: 12, fontWeight: 600, color: colors.textPrimary, outline: "none", cursor: "pointer" }}
+                                />
+                              </div>
+                            </td>
+                          </>
+                        );
+                      })()}
 
                       {activeStage === "WON" && (
                         <td style={{ ...styles.td, fontWeight: 700, color: "#15803D" }}>
@@ -551,6 +858,7 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
                           : formatDate(l.createdAt)}
                       </td>
 
+                      {!isCardRowStage && (
                       <td style={styles.td}>
                         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
                           <button type="button" className="btn btn-secondary" style={styles.smBtn} onClick={() => setViewLead(l)} title="View">
@@ -736,7 +1044,82 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
                           )}
                         </div>
                       </td>
+                      )}
                     </tr>
+                    {isCardRowStage && (
+                      <tr>
+                        <td
+                          colSpan={9}
+                          style={{
+                            padding: "8px 14px 14px 14px",
+                            borderBottom: `1px solid ${colors.border}`,
+                          }}
+                        >
+                          <div
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              gap: 8,
+                              flexWrap: "wrap",
+                              padding: "8px 12px",
+                              borderRadius: 10,
+                              background: "#FBF4E3",
+                              border: `1px solid ${colors.border}`,
+                            }}
+                          >
+                            <span style={{ fontSize: 12, fontWeight: 700, color: colors.textMuted, marginRight: 4 }}>
+                              Actions:
+                            </span>
+                            <button type="button" className="btn btn-secondary" style={styles.smBtn} onClick={() => setViewLead(l)}>
+                              <Eye size={13} /> View
+                            </button>
+                            <button type="button" className="btn btn-secondary" style={styles.smBtn} onClick={() => openEditModal(l)}>
+                              <Edit3 size={13} /> Edit
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-secondary"
+                              style={{ ...styles.smBtn, color: "#DC2626", borderColor: "#FECACA" }}
+                              onClick={() => setDeleteModal({ open: true, lead: l, loading: false })}
+                            >
+                              <Trash2 size={13} /> Delete
+                            </button>
+                            <span style={{ width: 1, height: 18, background: colors.border, margin: "0 4px" }} />
+                            {activeStage === "NEW" && (
+                              <>
+                                <button
+                                  type="button"
+                                  className="btn btn-primary"
+                                  style={styles.smBtn}
+                                  onClick={() => handleStatusChange(l, "QUALIFIED")}
+                                >
+                                  <CheckCircle2 size={13} /> Qualified
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn btn-secondary"
+                                  style={{ ...styles.smBtn, color: "#B91C1C", borderColor: "#FECACA" }}
+                                  onClick={() => handleStatusChange(l, "NOT_QUALIFIED")}
+                                >
+                                  <XCircle size={13} /> Not Qualified
+                                </button>
+                              </>
+                            )}
+                            {activeStage === "QUALIFIED" && (
+                              <button
+                                type="button"
+                                className="btn btn-primary"
+                                style={styles.smBtn}
+                                onClick={() => setFloorPlanModal({ open: true, lead: l, file: null, loading: false })}
+                              >
+                                <Upload size={13} /> Upload Floor Plan
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                    </Fragment>
                   );
                 })}
               </tbody>
@@ -748,7 +1131,7 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
       {/* Add / Edit Lead Modal */}
       {leadModal.open && (
         <div style={styles.modalBackdrop}>
-          <form onSubmit={handleSaveLead} style={styles.modalCard}>
+          <form onSubmit={handleSaveLead} style={{ ...styles.modalCard, maxWidth: 620, maxHeight: "90vh", overflowY: "auto" }}>
             <h3 style={styles.modalTitle}>{leadModal.mode === "edit" ? "Edit Lead" : "Add New Lead"}</h3>
             <div style={styles.grid2}>
               <input
@@ -761,7 +1144,7 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
               />
               <input
                 type="text"
-                placeholder="Phone Number *"
+                placeholder="Contact No *"
                 value={leadForm.phone}
                 onChange={(e) => setLeadForm({ ...leadForm, phone: e.target.value })}
                 style={styles.input}
@@ -776,22 +1159,145 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
               />
               <input
                 type="number"
-                placeholder="Estimated Business Value (₹)"
+                placeholder="Estimated Budget (₹)"
                 value={leadForm.estimatedValue}
                 onChange={(e) => setLeadForm({ ...leadForm, estimatedValue: e.target.value })}
                 style={styles.input}
               />
+              <select
+                value={leadForm.propertyType}
+                onChange={(e) => setLeadForm({ ...leadForm, propertyType: e.target.value })}
+                style={styles.input}
+              >
+                <option value="">Select Property Type</option>
+                {PROPERTY_TYPES.map((pt) => (
+                  <option key={pt} value={pt}>{pt}</option>
+                ))}
+              </select>
+              <select
+                value={leadForm.leadSource}
+                onChange={(e) => setLeadForm({ ...leadForm, leadSource: e.target.value })}
+                style={styles.input}
+              >
+                <option value="">Select Lead Source</option>
+                {LEAD_SOURCES.map((src) => (
+                  <option key={src} value={src}>{src}</option>
+                ))}
+              </select>
             </div>
-            <input
-              type="text"
-              placeholder="Property Details (Society / Flat / Address)"
-              value={leadForm.propertyDetails}
-              onChange={(e) => setLeadForm({ ...leadForm, propertyDetails: e.target.value })}
-              style={styles.input}
-            />
+
+            {leadForm.leadSource === "Referral" && (
+              <input
+                type="text"
+                placeholder="Referral Name"
+                value={leadForm.referralName}
+                onChange={(e) => setLeadForm({ ...leadForm, referralName: e.target.value })}
+                style={styles.input}
+              />
+            )}
+
+            {/* City Section — Type 2-3 letters to filter + Native Select Dropdown (338 Cities) */}
+            <div>
+              <div style={{ fontSize: 12, fontWeight: 700, color: colors.textMuted, marginBottom: 6 }}>
+                City * (Type 2–3 letters to filter or select from list)
+              </div>
+              <div style={styles.grid2}>
+                <input
+                  type="text"
+                  placeholder="Type 2–3 letters (e.g. Gur, Noi, Del...)"
+                  value={citySearch}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setCitySearch(val);
+                    const q = val.trim().toLowerCase();
+                    if (q.length >= 2) {
+                      const firstMatch =
+                        INDIAN_CITIES.find((c) => c.toLowerCase().startsWith(q)) ||
+                        INDIAN_CITIES.find((c) => c.toLowerCase().includes(q));
+                      if (firstMatch) {
+                        setLeadForm((prev) => ({ ...prev, city: firstMatch }));
+                      }
+                    }
+                  }}
+                  style={styles.input}
+                />
+                <select
+                  value={leadForm.city}
+                  onChange={(e) => setLeadForm({ ...leadForm, city: e.target.value })}
+                  style={styles.input}
+                  required
+                >
+                  <option value="">Select City * ({INDIAN_CITIES.length})</option>
+                  {leadForm.city && !INDIAN_CITIES.includes(leadForm.city) && (
+                    <option value={leadForm.city}>{leadForm.city}</option>
+                  )}
+                  {(citySearch.trim().length >= 1
+                    ? [
+                        ...INDIAN_CITIES.filter((c) => c.toLowerCase().startsWith(citySearch.trim().toLowerCase())),
+                        ...INDIAN_CITIES.filter(
+                          (c) =>
+                            !c.toLowerCase().startsWith(citySearch.trim().toLowerCase()) &&
+                            c.toLowerCase().includes(citySearch.trim().toLowerCase())
+                        ),
+                      ]
+                    : INDIAN_CITIES
+                  ).map((cityName) => (
+                    <option key={cityName} value={cityName}>{cityName}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* Project Type Multi-Select */}
+            <div>
+              <div style={{ fontSize: 12, fontWeight: 700, color: colors.textMuted, marginBottom: 6 }}>
+                Project Type (Select one or more)
+              </div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                {PROJECT_TYPES.map((pt) => {
+                  const selected = leadForm.projectTypes.includes(pt);
+                  return (
+                    <button
+                      key={pt}
+                      type="button"
+                      onClick={() => toggleProjectType(pt)}
+                      style={{
+                        padding: "6px 12px",
+                        borderRadius: 999,
+                        fontSize: 12,
+                        fontWeight: 600,
+                        cursor: "pointer",
+                        border: selected ? "1px solid #A77B16" : `1px solid ${colors.border}`,
+                        background: selected ? "linear-gradient(135deg, #C49A32 0%, #A77B16 100%)" : "#FFFDF7",
+                        color: selected ? "#FFFFFF" : colors.textPrimary,
+                      }}
+                    >
+                      {selected ? "✓ " : ""}{pt}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div style={styles.grid2}>
+              <input
+                type="text"
+                placeholder="Property Details (Society / Flat / Address)"
+                value={leadForm.propertyDetails}
+                onChange={(e) => setLeadForm({ ...leadForm, propertyDetails: e.target.value })}
+                style={styles.input}
+              />
+              <input
+                type="date"
+                title="Next Follow-up Date"
+                value={leadForm.nextFollowUpAt}
+                onChange={(e) => setLeadForm({ ...leadForm, nextFollowUpAt: e.target.value })}
+                style={styles.input}
+              />
+            </div>
             <textarea
-              rows={3}
-              placeholder="Lead Requirement (e.g., Full Home Interior, Modular Kitchen...)"
+              rows={2}
+              placeholder="Additional Requirement / Notes"
               value={leadForm.requirement}
               onChange={(e) => setLeadForm({ ...leadForm, requirement: e.target.value })}
               style={styles.input}
@@ -820,6 +1326,11 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
               <div><strong>Stage:</strong> {STAGES.find((s) => s.key === viewLead.status)?.label || viewLead.status}</div>
               <div><strong>Phone:</strong> {viewLead.phone}</div>
               <div><strong>Email:</strong> {viewLead.email || "—"}</div>
+              <div><strong>City:</strong> {viewLead.city || viewLead.location || "—"}</div>
+              <div><strong>Property Type:</strong> {viewLead.propertyType || "—"}</div>
+              <div><strong>Project Type:</strong> {(viewLead.projectTypes?.length ? viewLead.projectTypes.join(", ") : viewLead.projectScope) || "—"}</div>
+              <div><strong>Lead Source:</strong> {viewLead.leadSource || viewLead.source?.name || "—"}</div>
+              {viewLead.referralName && <div><strong>Referral Name:</strong> {viewLead.referralName}</div>}
               <div><strong>Property Details:</strong> {viewLead.propertyDetails || "—"}</div>
               <div><strong>Requirement:</strong> {viewLead.requirement || "—"}</div>
               <div><strong>Estimated Value:</strong> {formatINR(viewLead.estimatedValue)}</div>

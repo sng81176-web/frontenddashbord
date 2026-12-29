@@ -126,7 +126,14 @@ export default function AdminLoginPage() {
       <div style={styles.card}>
         <div style={styles.header}>
           <div style={styles.badge}>
-            <span style={{ fontSize: 24 }}>🛡️</span>
+            <img
+              src="/company-logo.png?v=aru4"
+              alt="ARU Home Solutions"
+              style={{ width: 84, height: 84, objectFit: "contain", borderRadius: "50%" }}
+            />
+          </div>
+          <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: "0.08em", color: "#A77B16", textTransform: "uppercase", marginBottom: 4 }}>
+            ARU Home Solutions
           </div>
           <h1 style={styles.title}>Admin Portal</h1>
           <p style={styles.subtitle}>
@@ -279,15 +286,14 @@ const styles = {
     marginBottom: 28,
   },
   badge: {
-    width: 56,
-    height: 56,
-    borderRadius: 14,
-    background: "linear-gradient(135deg, #A77B16 0%, #C49A32 100%)",
+    width: 84,
+    height: 84,
+    borderRadius: "50%",
+    background: "transparent",
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 16,
-    boxShadow: "0 10px 15px -3px rgba(159, 11, 34, 0.4)",
+    marginBottom: 14,
   },
   title: {
     fontSize: 24,
