@@ -425,6 +425,17 @@ export default function AdminProjectsManagementPage() {
     setTimeout(() => URL.revokeObjectURL(url), 4000);
   };
 
+  const formatDuration = (start, end) => {
+    if (!start || !end) return "—";
+    const mins = Math.max(0, Math.round((new Date(end) - new Date(start)) / 60000));
+    if (mins < 60) return `${mins}m`;
+    const hrs = Math.floor(mins / 60);
+    const remM = mins % 60;
+    if (hrs < 24) return `${hrs}h ${remM}m`;
+    const days = Math.floor(hrs / 24);
+    return `${days}d ${hrs % 24}h`;
+  };
+
   const renderTaskCard = (task) => {
     const isOrderReceived = task.section === "PRODUCTION" && task.taskName === "Order Received";
     const isApprovalDrawing = task.section === "SITE" && task.taskName === "Approval Drawing Received";
@@ -433,6 +444,20 @@ export default function AdminProjectsManagementPage() {
     const daysLeft = isOrderReceived ? calcDaysRemaining(dateMap[task.id] || task.expectedDate) : null;
     const isOverdue = daysLeft !== null && daysLeft < 0;
     const isExpanded = Boolean(expandedTasks[task.id]);
+
+    const sectionList =
+      task.section === "PRODUCTION"
+        ? workflow?.productionTasks || []
+        : workflow?.siteTasks || [];
+    const prevTask = sectionList.find((t) => t.sortOrder === task.sortOrder - 1);
+    const stepStart = prevTask?.actionAt || task.createdAt || workflow?.project?.createdAt || null;
+    const stepEnd = task.status === "APPROVED" && task.actionAt ? task.actionAt : new Date();
+    const durationLabel = stepStart ? formatDuration(stepStart, stepEnd) : "—";
+    const timestampLabel = task.actionAt
+      ? formatDateTime(task.actionAt)
+      : stepStart
+      ? `Pending since ${formatDateTime(stepStart)}`
+      : "—";
 
     return (
       <div key={task.id} style={styles.taskCard}>
@@ -663,6 +688,38 @@ export default function AdminProjectsManagementPage() {
             )}
           </div>
         )}
+
+        {/* Timestamp & Duration Footer Strip (shown on every task) */}
+        <div
+          style={{
+            marginTop: 10,
+            padding: "7px 10px",
+            borderRadius: 8,
+            background: "#FFFDF7",
+            border: "1px solid #E9E1D0",
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: 8,
+            flexWrap: "wrap",
+          }}
+        >
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11.5, color: colors.textMuted, fontWeight: 600 }}>
+            <Calendar size={12} color="#8A6D1B" /> {timestampLabel}
+          </span>
+          <span
+            style={{
+              padding: "3px 9px",
+              borderRadius: 6,
+              fontSize: 11.5,
+              fontWeight: 700,
+              background: task.status === "APPROVED" ? "#DCFCE7" : "#FBF4E3",
+              color: task.status === "APPROVED" ? "#15803D" : "#8A6D1B",
+            }}
+          >
+            Duration: {durationLabel}
+          </span>
+        </div>
 
         {/* Expandable Remarks & Audit Row */}
         {isExpanded && (

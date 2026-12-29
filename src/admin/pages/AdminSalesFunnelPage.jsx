@@ -18,6 +18,7 @@ import {
   MapPin,
   Home,
   Calendar,
+  Users,
 } from "lucide-react";
 import AdminAppLayout from "../layouts/AdminAppLayout";
 import ConfirmModal from "../../components/ConfirmModal";
@@ -157,12 +158,32 @@ function resolveFileUrl(u) {
   return u.startsWith("http") ? u : `${API_ORIGIN}${u}`;
 }
 
+async function downloadFile(url, filename = "download") {
+  if (!url) return;
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error("Download failed");
+    const blob = await res.blob();
+    const blobUrl = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = blobUrl;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
+  } catch {
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
+}
+
 export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
   const navigate = useNavigate();
   const [activeStage, setActiveStage] = useState(initialStage);
 
   useEffect(() => {
     setActiveStage(initialStage);
+    setNewLeadSubTab("ALL");
   }, [initialStage]);
   const [leads, setLeads] = useState([]);
   const [stageCounts, setStageCounts] = useState({});
@@ -200,6 +221,7 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
     loading: false,
   });
   const [wonModal, setWonModal] = useState({ open: false, lead: null, finalValue: "", loading: false });
+  const [newLeadSubTab, setNewLeadSubTab] = useState("ALL");
 
   const showToast = (msg, type = "success") => {
     setToast({ msg, type });
@@ -541,87 +563,173 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
       </div>
 
       {/* Search & Stage Header */}
-      <div style={styles.controlsBar}>
-        <div>
-          <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: colors.textPrimary }}>
-            {activeStageMeta.label} ({leads.length})
-          </h3>
-        </div>
-        <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-          <div style={{ position: "relative", minWidth: 250 }}>
-            <Search size={14} color="#716B60" style={{ position: "absolute", left: 10, top: 11 }} />
-            <input
-              type="text"
-              placeholder="Search name, phone, email, city, property..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              style={{ ...styles.input, paddingLeft: 32, marginBottom: 0 }}
-            />
-          </div>
-          {activeStage === "NEW" && (
-            <button className="btn btn-primary" onClick={openCreateModal}>
-              <Plus size={14} /> Add New Lead
-            </button>
-          )}
-        </div>
-      </div>
+      {(() => {
+        const scheduledLeadsCount = activeStage === "NEW" ? leads.filter((l) => Boolean(l.nextFollowUpAt)).length : 0;
+        const q = search.trim().toLowerCase();
+        const displayedLeads = leads.filter((l) => {
+          if (activeStage === "NEW" && newLeadSubTab === "FOLLOW_UP_SCHEDULED" && !l.nextFollowUpAt) {
+            return false;
+          }
+          if (!q) return true;
+          const haystack = [
+            l.leadNumber,
+            l.name,
+            l.fullName,
+            l.phone,
+            l.email,
+            l.city,
+            l.location,
+            l.propertyType,
+            l.propertyDetails,
+            l.requirement,
+            l.projectScope,
+            Array.isArray(l.projectTypes) ? l.projectTypes.join(" ") : "",
+            l.leadSubStatus,
+            l.referralName,
+            l.leadSource,
+          ]
+            .filter(Boolean)
+            .join(" ")
+            .toLowerCase();
+          return haystack.includes(q);
+        });
 
-      {/* Stage Table */}
-      <div style={styles.card}>
-        {loading ? (
-          <p style={{ color: colors.textMuted, padding: 20 }}>Loading {activeStageMeta.label}...</p>
-        ) : leads.length === 0 ? (
-          <p style={{ color: colors.textMuted, textAlign: "center", padding: 28 }}>
-            No leads currently in <strong>{activeStageMeta.label}</strong>.
-          </p>
-        ) : (
-          <div style={{ overflowX: "auto" }}>
-            <table style={styles.table}>
-              <thead>
-                <tr>
-                  <th style={styles.th}>Lead</th>
-                  <th style={styles.th}>Contact</th>
-                  <th style={styles.th}>City</th>
-                  <th style={styles.th}>
-                    {(activeStage === "NEW" || activeStage === "QUALIFIED") ? "Requirements (Scope of Work)" : "Property & Requirement"}
-                  </th>
-                  {(activeStage === "NEW" || activeStage === "QUALIFIED") && (
-                    <th style={styles.th}>Configuration</th>
-                  )}
-                  {(activeStage === "NEW" || activeStage === "NEGOTIATION" || activeStage === "LOST") && (
-                    <th style={styles.th}>Est. Business Value</th>
-                  )}
-                  {activeStage === "NEW" && (
-                    <>
-                      <th style={styles.th}>Next Follow Up Date</th>
-                      <th style={styles.th}>Status</th>
-                    </>
-                  )}
-                  {activeStage === "QUALIFIED" && (
-                    <>
-                      <th style={styles.th}>Exp. Move In Date</th>
-                      <th style={styles.th}>Availability</th>
-                      <th style={styles.th}>Next Follow Up Date</th>
-                    </>
-                  )}
-                  {activeStage === "WON" && <th style={styles.th}>Final Project Value</th>}
-                  {activeStage === "FLOOR_PLAN_UPDATED" && <th style={styles.th}>Floor Plan</th>}
-                  {(activeStage === "BOQ_SHARED" || activeStage === "NEGOTIATION" || activeStage === "WON") && (
-                    <>
-                      <th style={styles.th}>BOQ Details</th>
-                      <th style={styles.th}>Presentation</th>
-                    </>
-                  )}
-                  <th style={styles.th}>
-                    {activeStage === "WON" ? "Conversion Date" : activeStage === "LOST" ? "Lost Date" : "Created Date"}
-                  </th>
-                  {!(activeStage === "NEW" || activeStage === "QUALIFIED") && (
-                    <th style={styles.th}>Actions</th>
-                  )}
-                </tr>
-              </thead>
-              <tbody>
-                {leads.map((l) => {
+        return (
+          <>
+            <div style={styles.controlsBar}>
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: colors.textPrimary }}>
+                  {activeStageMeta.label} ({displayedLeads.length})
+                </h3>
+                {activeStage === "NEW" && (
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    <button
+                      type="button"
+                      onClick={() => setNewLeadSubTab("ALL")}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 6,
+                        padding: "7px 14px",
+                        borderRadius: 999,
+                        fontSize: 12.5,
+                        fontWeight: 700,
+                        cursor: "pointer",
+                        border: newLeadSubTab === "ALL" ? "1px solid #A77B16" : `1px solid ${colors.border}`,
+                        background:
+                          newLeadSubTab === "ALL"
+                            ? "linear-gradient(135deg, #C49A32 0%, #A77B16 100%)"
+                            : "#FFFDF7",
+                        color: newLeadSubTab === "ALL" ? "#FFFFFF" : colors.textPrimary,
+                      }}
+                    >
+                      <Users size={13} /> All New Leads ({leads.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setNewLeadSubTab("FOLLOW_UP_SCHEDULED")}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 6,
+                        padding: "7px 14px",
+                        borderRadius: 999,
+                        fontSize: 12.5,
+                        fontWeight: 700,
+                        cursor: "pointer",
+                        border:
+                          newLeadSubTab === "FOLLOW_UP_SCHEDULED"
+                            ? "1px solid #A77B16"
+                            : `1px solid ${colors.border}`,
+                        background:
+                          newLeadSubTab === "FOLLOW_UP_SCHEDULED"
+                            ? "linear-gradient(135deg, #C49A32 0%, #A77B16 100%)"
+                            : "#FFFDF7",
+                        color: newLeadSubTab === "FOLLOW_UP_SCHEDULED" ? "#FFFFFF" : colors.textPrimary,
+                      }}
+                    >
+                      <Calendar size={13} /> Follow Up Scheduled Leads ({scheduledLeadsCount})
+                    </button>
+                  </div>
+                )}
+              </div>
+              <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+                <div style={{ position: "relative", minWidth: 270 }}>
+                  <Search size={14} color="#716B60" style={{ position: "absolute", left: 10, top: 11 }} />
+                  <input
+                    type="text"
+                    placeholder="Search name, phone, email, city, configuration..."
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    style={{ ...styles.input, paddingLeft: 32, marginBottom: 0 }}
+                  />
+                </div>
+                {activeStage === "NEW" && (
+                  <button className="btn btn-primary" onClick={openCreateModal}>
+                    <Plus size={14} /> Add New Lead
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Stage Table */}
+            <div style={styles.card}>
+              {loading ? (
+                <p style={{ color: colors.textMuted, padding: 20 }}>Loading {activeStageMeta.label}...</p>
+              ) : displayedLeads.length === 0 ? (
+                <p style={{ color: colors.textMuted, textAlign: "center", padding: 28 }}>
+                  {activeStage === "NEW" && newLeadSubTab === "FOLLOW_UP_SCHEDULED"
+                    ? "No New Leads have a Next Follow Up Date scheduled yet."
+                    : <>No leads currently in <strong>{activeStageMeta.label}</strong>.</>}
+                </p>
+              ) : (
+                <div style={{ overflowX: "auto" }}>
+                  <table style={styles.table}>
+                    <thead>
+                      <tr>
+                        <th style={styles.th}>Lead</th>
+                        <th style={styles.th}>Contact</th>
+                        <th style={styles.th}>City</th>
+                        <th style={styles.th}>
+                          {(activeStage === "NEW" || activeStage === "QUALIFIED") ? "Scope of Work" : "Property & Requirement"}
+                        </th>
+                        {(activeStage === "NEW" || activeStage === "QUALIFIED") && (
+                          <th style={styles.th}>Config</th>
+                        )}
+                        {(activeStage === "NEW" || activeStage === "NEGOTIATION" || activeStage === "LOST") && (
+                          <th style={styles.th}>Budget</th>
+                        )}
+                        {activeStage === "NEW" && (
+                          <>
+                            <th style={styles.th}>Next Follow Up Date</th>
+                            <th style={styles.th}>Status</th>
+                          </>
+                        )}
+                        {activeStage === "QUALIFIED" && (
+                          <>
+                            <th style={styles.th}>Exp. Move In Date</th>
+                            <th style={styles.th}>Availability</th>
+                            <th style={styles.th}>Next Follow Up Date</th>
+                          </>
+                        )}
+                        {activeStage === "WON" && <th style={styles.th}>Final Project Value</th>}
+                        {activeStage === "FLOOR_PLAN_UPDATED" && <th style={styles.th}>Floor Plan</th>}
+                        {(activeStage === "BOQ_SHARED" || activeStage === "NEGOTIATION" || activeStage === "WON") && (
+                          <>
+                            <th style={styles.th}>BOQ Details</th>
+                            <th style={styles.th}>Presentation</th>
+                          </>
+                        )}
+                        <th style={styles.th}>
+                          {activeStage === "WON" ? "Conversion Date" : activeStage === "LOST" ? "Lost Date" : "Created Date"}
+                        </th>
+                        {!(activeStage === "NEW" || activeStage === "QUALIFIED") && (
+                          <th style={styles.th}>Actions</th>
+                        )}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {displayedLeads.map((l) => {
                   const lid = l.id || l._id;
                   const fpUrl = resolveFileUrl(l.floorPlanUrl);
                   const presUrl = resolveFileUrl(l.presentationUrl);
@@ -760,9 +868,14 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
                               <a href={fpUrl} target="_blank" rel="noreferrer" className="btn btn-secondary" style={styles.smBtn}>
                                 <Eye size={13} /> View
                               </a>
-                              <a href={fpUrl} download={l.floorPlanName || "floor-plan"} className="btn btn-secondary" style={styles.smBtn}>
+                              <button
+                                type="button"
+                                onClick={() => downloadFile(fpUrl, l.floorPlanName || "floor-plan")}
+                                className="btn btn-secondary"
+                                style={styles.smBtn}
+                              >
                                 <Download size={13} /> Download
-                              </a>
+                              </button>
                             </div>
                           ) : (
                             "—"
@@ -814,9 +927,14 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
                                         <a href={presUrl} target="_blank" rel="noreferrer" className="btn btn-secondary" style={styles.xsBtn}>
                                           <Eye size={12} /> View
                                         </a>
-                                        <a href={presUrl} download={l.presentationDetails.name || "presentation"} className="btn btn-secondary" style={styles.xsBtn}>
+                                        <button
+                                          type="button"
+                                          onClick={() => downloadFile(presUrl, l.presentationDetails.name || "presentation")}
+                                          className="btn btn-secondary"
+                                          style={styles.xsBtn}
+                                        >
                                           <Download size={12} /> DL
-                                        </a>
+                                        </button>
                                       </>
                                     )}
                                     <button type="button" className="btn btn-secondary" style={styles.xsBtn} onClick={() => handleSharePresentation(l)}>
@@ -1127,6 +1245,9 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
           </div>
         )}
       </div>
+          </>
+        );
+      })()}
 
       {/* Add / Edit Lead Modal */}
       {leadModal.open && (
@@ -1197,7 +1318,7 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
             )}
 
             {/* City Section — Type 2-3 letters to filter + Native Select Dropdown (338 Cities) */}
-            <div>
+            <div style={{ marginBottom: 12 }}>
               <div style={{ fontSize: 12, fontWeight: 700, color: colors.textMuted, marginBottom: 6 }}>
                 City * (Type 2–3 letters to filter or select from list)
               </div>
@@ -1249,7 +1370,7 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
             </div>
 
             {/* Project Type Multi-Select */}
-            <div>
+            <div style={{ marginTop: 4, marginBottom: 14 }}>
               <div style={{ fontSize: 12, fontWeight: 700, color: colors.textMuted, marginBottom: 6 }}>
                 Project Type (Select one or more)
               </div>
