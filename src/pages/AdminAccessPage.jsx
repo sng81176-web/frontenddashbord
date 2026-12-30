@@ -309,7 +309,7 @@ export default function AdminAccessPage() {
 
   const handleUpdateUser = async (e) => {
     e.preventDefault();
-    if (!editingUser) return;
+    if (!editingUser || submitting) return;
     setModalError("");
     setError("");
     setSuccess("");
