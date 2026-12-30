@@ -61,7 +61,6 @@ const AdminAttendancePage = lazy(
   () => import("./admin/pages/AdminAttendancePage"),
 );
 const AdminPayrollPage = lazy(() => import("./admin/pages/AdminPayrollPage"));
-const AdminCRMPage = lazy(() => import("./admin/pages/AdminCRMPage"));
 const AdminSalesFunnelPage = lazy(() => import("./admin/pages/AdminSalesFunnelPage"));
 const AdminSitesPage = lazy(() => import("./admin/pages/AdminSitesPage"));
 const AdminProjectsManagementPage = lazy(() => import("./admin/pages/AdminProjectsManagementPage"));
@@ -121,11 +120,6 @@ function AdminAttendanceEmployeeWrapper() {
 function AdminPayrollViewWrapper() {
   const { id } = useParams();
   return <AdminPayrollPage activeTab="view" payrollId={id} />;
-}
-
-function AdminCRMViewWrapper() {
-  const { id } = useParams();
-  return <AdminCRMPage activeTab="leads" leadId={id} />;
 }
 
 function AdminQuotationViewWrapper({ subRoute }) {
@@ -649,14 +643,6 @@ export default function App() {
                 }
               />
               <Route
-                path="/admin/crm"
-                element={
-                  <AdminProtectedRoute permissionKey="crm">
-                    <AdminCRMPage activeTab="leads" />
-                  </AdminProtectedRoute>
-                }
-              />
-              <Route
                 path="/admin/sales-funnel"
                 element={
                   <AdminProtectedRoute
@@ -728,69 +714,6 @@ export default function App() {
                 element={
                   <AdminProtectedRoute permissionKey="crm_leads" altPermissionKey="crm">
                     <AdminSalesFunnelPage initialStage="LOST" />
-                  </AdminProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/crm/leads"
-                element={
-                  <AdminProtectedRoute
-                    permissionKey="crm_leads"
-                    altPermissionKey="crm"
-                  >
-                    <AdminSalesFunnelPage />
-                  </AdminProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/crm/clients"
-                element={
-                  <AdminProtectedRoute
-                    permissionKey="crm_customers"
-                    altPermissionKey="crm"
-                  >
-                    <AdminCRMPage activeTab="clients" />
-                  </AdminProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/crm/customers"
-                element={
-                  <AdminProtectedRoute
-                    permissionKey="crm_customers"
-                    altPermissionKey="crm"
-                  >
-                    <AdminCRMPage activeTab="clients" />
-                  </AdminProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/crm/followups"
-                element={
-                  <AdminProtectedRoute
-                    permissionKey="crm_followups"
-                    altPermissionKey="crm"
-                  >
-                    <AdminCRMPage activeTab="followups" />
-                  </AdminProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/crm/pipeline"
-                element={
-                  <AdminProtectedRoute
-                    permissionKey="crm_pipeline"
-                    altPermissionKey="crm"
-                  >
-                    <AdminCRMPage activeTab="pipeline" />
-                  </AdminProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/crm/:id"
-                element={
-                  <AdminProtectedRoute permissionKey="crm">
-                    <AdminCRMViewWrapper />
                   </AdminProtectedRoute>
                 }
               />

@@ -12,10 +12,10 @@ const isSuperUserObj = (u) =>
   u?.email?.toLowerCase() === SUPER_EMAIL ||
   u?.employeeId === 'EMP001';
 
-export const getPortalScopeForRole = (role = '') => {
+export const getPortalScopeForRole = (role = '', isAdminPanelEnabled = false) => {
   const r = String(role || '').toUpperCase();
   if (r === 'SUPER_ADMIN') return 'super';
-  if (r === 'ADMIN' || (r.includes('ADMIN') && r !== 'EMPLOYEE')) return 'admin';
+  if (r === 'ADMIN' || r.includes('ADMIN') || (isAdminPanelEnabled && r !== 'EMPLOYEE')) return 'admin';
   return 'staff';
 };
 
@@ -30,7 +30,7 @@ const isUserAllowedForScope = (u, scope) => {
   const r = String(u.role || 'EMPLOYEE').toUpperCase();
   if (scope === 'super') return isSuper;
   if (scope === 'admin') {
-    return isSuper || ((r === 'ADMIN' || r.includes('ADMIN')) && u.isAdminPanelEnabled === true);
+    return isSuper || (r !== 'EMPLOYEE' && u.isAdminPanelEnabled === true);
   }
   if (scope === 'staff') {
     return !isSuper;

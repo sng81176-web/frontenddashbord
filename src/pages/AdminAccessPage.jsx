@@ -8,6 +8,31 @@ import api, { SOCKET_URL } from "../services/api";
 const GRANULAR_MODULES = [
   { key: "dashboard", label: "Dashboard", actions: ["view"] },
   {
+    key: "crm_leads",
+    label: "Sales Funnel",
+    actions: ["view", "create", "edit", "delete", "assign"],
+  },
+  {
+    key: "projects",
+    label: "Design In Progress (DIP)",
+    actions: ["view", "create", "edit", "delete", "approve"],
+  },
+  {
+    key: "sites",
+    label: "Projects Management",
+    actions: ["view", "create", "edit", "delete", "export"],
+  },
+  {
+    key: "quotations",
+    label: "Quotations",
+    actions: ["view", "create", "edit", "delete", "export"],
+  },
+  {
+    key: "tasks",
+    label: "Tasks",
+    actions: ["view", "create", "edit", "delete", "assign"],
+  },
+  {
     key: "employees",
     label: "Employees",
     actions: ["view", "create", "edit", "delete"],
@@ -18,92 +43,17 @@ const GRANULAR_MODULES = [
     actions: ["view", "create", "edit", "delete", "export"],
   },
   {
-    key: "payroll",
-    label: "Payroll",
-    actions: ["view", "create", "edit", "export"],
-  },
-  {
-    key: "tasks",
-    label: "Tasks",
-    actions: ["view", "create", "edit", "delete", "assign"],
-  },
-  {
-    key: "crm",
-    label: "CRM (Master Access)",
-    actions: ["view", "create", "edit", "delete", "export"],
-  },
-  {
-    key: "crm_leads",
-    label: "CRM: Leads",
-    actions: ["view", "create", "edit", "delete"],
-  },
-  {
-    key: "crm_customers",
-    label: "CRM: Customers / Clients",
-    actions: ["view", "create", "edit", "delete"],
-  },
-  {
-    key: "crm_followups",
-    label: "CRM: Follow-ups",
-    actions: ["view", "create", "edit", "delete"],
-  },
-  {
-    key: "crm_pipeline",
-    label: "CRM: Sales Pipeline",
-    actions: ["view", "manage"],
-  },
-  {
-    key: "crm_consultations",
-    label: "CRM: Consultations",
-    actions: ["view", "create", "edit", "delete"],
-  },
-  {
-    key: "crm_campaigns",
-    label: "CRM: Campaigns",
-    actions: ["view", "create", "edit"],
-  },
-  {
-    key: "crm_team",
-    label: "CRM: Team Management",
-    actions: ["view", "manage"],
-  },
-  { key: "crm_settings", label: "CRM: Settings", actions: ["view", "manage"] },
-  {
-    key: "crm_reports",
-    label: "CRM: Reports & Analytics",
-    actions: ["view", "export"],
-  },
-  {
-    key: "quotation",
-    label: "Quotations",
-    actions: ["view", "create", "edit", "delete", "export"],
-  },
-  {
     key: "offer_letters",
     label: "Offer Letters",
     actions: ["view", "create", "edit", "delete", "export"],
   },
-  { key: "reports", label: "Reports", actions: ["view", "export"] },
-  { key: "notifications", label: "Notifications", actions: ["view", "create"] },
-  { key: "remarks", label: "Remarks", actions: ["view", "create", "edit"] },
-  { key: "overtime", label: "Overtime", actions: ["view", "edit"] },
-  { key: "salary", label: "Salary", actions: ["view", "edit"] },
   {
     key: "transactions",
-    label: "Transactions",
+    label: "Expenses",
     actions: ["view", "create", "edit", "delete", "export"],
   },
-  { key: "profile", label: "Profile", actions: ["view", "edit"] },
-  {
-    key: "projects",
-    label: "Projects Management",
-    actions: ["view", "create", "edit", "delete", "export"],
-  },
-  {
-    key: "administration",
-    label: "System Settings",
-    actions: ["view", "edit"],
-  },
+  { key: "reports", label: "Reports", actions: ["view", "export"] },
+  { key: "profile", label: "Settings", actions: ["view", "edit"] },
 ];
 
 const getDefaultFullPermissions = () => {
@@ -240,7 +190,7 @@ export default function AdminAccessPage() {
     try {
       await api.post("/employees", adminForm);
       setSuccess(`Account for ${adminForm.name} created successfully!`);
-      if (adminForm.role === "ADMIN") {
+      if (adminForm.isAdminPanelEnabled) {
         const url = `${window.location.origin}/admin/login?invite=${btoa(adminForm.email)}`;
         setAdminLink(url);
       } else {
@@ -679,22 +629,35 @@ export default function AdminAccessPage() {
             border: "1px solid #bae6fd",
           }}
         >
-          <strong>Admin Login Access Link:</strong>
+          <strong>Login Access Link:</strong>
           <br />
-          Provide this link to the new Admin to log in securely:
+          Provide this link to the user to log in securely:
           <br />
-          <a
-            href={adminLink}
-            target="_blank"
-            rel="noreferrer"
-            style={{
-              color: "#C49A32",
-              fontWeight: "bold",
-              textDecoration: "underline",
-            }}
-          >
-            {adminLink}
-          </a>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginTop: 4 }}>
+            <a
+              href={adminLink}
+              target="_blank"
+              rel="noreferrer"
+              style={{
+                color: "#C49A32",
+                fontWeight: "bold",
+                textDecoration: "underline",
+              }}
+            >
+              {adminLink}
+            </a>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              style={{ padding: "4px 10px", fontSize: 11, cursor: "pointer" }}
+              onClick={() => {
+                navigator.clipboard?.writeText(adminLink);
+                setSuccess("Login access link copied to clipboard!");
+              }}
+            >
+              Copy Link
+            </button>
+          </div>
         </div>
       )}
 
@@ -947,10 +910,10 @@ export default function AdminAccessPage() {
                             handleRoleChange(u._id, e.target.value)
                           }
                         >
-                          <option value="ADMIN">ADMIN</option>
-                          <option value="SALES">SALES</option>
-                          <option value="MANAGER">MANAGER</option>
-                          <option value="EMPLOYEE">EMPLOYEE</option>
+                          <option value="ADMIN">Admin</option>
+                          <option value="DESIGNER">Designer</option>
+                          <option value="SUPERVISOR">Supervisor</option>
+                          <option value="SALES">Sales</option>
                         </select>
                       </td>
                       <td style={{ padding: "12px" }}>
@@ -1040,7 +1003,13 @@ export default function AdminAccessPage() {
                                 isAdminPanelEnabled:
                                   u.isAdminPanelEnabled !== false,
                                 permissions: u.permissions
-                                  ? { ...u.permissions }
+                                  ? {
+                                      ...u.permissions,
+                                      quotations:
+                                        u.permissions.quotations ||
+                                        u.permissions.quotation ||
+                                        undefined,
+                                    }
                                   : getDefaultFullPermissions(),
                               });
                             }}
@@ -1067,6 +1036,29 @@ export default function AdminAccessPage() {
                             Reset Pass
                           </button>
 
+                          {isPanelEnabled && u.email && (
+                            <button
+                              type="button"
+                              className="btn btn-secondary"
+                              style={{
+                                padding: "4px 10px",
+                                fontSize: 11,
+                                color: "#0369a1",
+                                borderColor: "#bae6fd",
+                                cursor: "pointer",
+                                whiteSpace: "nowrap",
+                                background: "#f0f9ff",
+                              }}
+                              onClick={() => {
+                                const url = `${window.location.origin}/admin/login?invite=${btoa(u.email)}`;
+                                navigator.clipboard?.writeText(url);
+                                setAdminLink(url);
+                                setSuccess(`Login access link copied for ${u.name || u.fullName || u.email}!`);
+                              }}
+                            >
+                              Copy Link
+                            </button>
+                          )}
                           {!isPrimarySuperAdmin && (
                             <button
                               type="button"
@@ -1221,10 +1213,10 @@ export default function AdminAccessPage() {
                         setAdminForm({ ...adminForm, role: e.target.value })
                       }
                     >
-                      <option value="ADMIN">ADMIN</option>
-                      <option value="SALES">SALES</option>
-                      <option value="MANAGER">MANAGER</option>
-                      <option value="EMPLOYEE">EMPLOYEE</option>
+                      <option value="ADMIN">Admin</option>
+                      <option value="DESIGNER">Designer</option>
+                      <option value="SUPERVISOR">Supervisor</option>
+                      <option value="SALES">Sales</option>
                     </select>
                   </div>
                   <div>
@@ -1371,10 +1363,10 @@ export default function AdminAccessPage() {
                         setEditingUser({ ...editingUser, role: e.target.value })
                       }
                     >
-                      <option value="ADMIN">ADMIN</option>
-                      <option value="SALES">SALES</option>
-                      <option value="MANAGER">MANAGER</option>
-                      <option value="EMPLOYEE">EMPLOYEE</option>
+                      <option value="ADMIN">Admin</option>
+                      <option value="DESIGNER">Designer</option>
+                      <option value="SUPERVISOR">Supervisor</option>
+                      <option value="SALES">Sales</option>
                     </select>
                   </div>
                   <div>

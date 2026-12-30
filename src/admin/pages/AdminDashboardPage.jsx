@@ -296,28 +296,28 @@ export default function AdminDashboardPage() {
                 title="Total Leads Received"
                 value={totalLeads.toLocaleString("en-IN")}
                 trend="↑ +12%"
-                onClick={() => navigate("/admin/crm/leads")}
+                onClick={() => navigate("/admin/sales-funnel")}
               />
               <KpiStatCard
                 Icon={CalendarPlus}
                 title="Today's New Leads"
                 value={newLeadsToday.toLocaleString("en-IN")}
                 trend="↑ +8%"
-                onClick={() => navigate("/admin/crm/leads")}
+                onClick={() => navigate("/admin/sales-funnel/new-lead")}
               />
               <KpiStatCard
                 Icon={Clock}
                 title="Follow-up Pending"
                 value={followUpPending.toLocaleString("en-IN")}
                 trend="↑ +5%"
-                onClick={() => navigate("/admin/crm/followups")}
+                onClick={() => navigate("/admin/sales-funnel")}
               />
               <KpiStatCard
                 Icon={Globe}
                 title="Total Site Visits"
                 value={totalSiteVisits.toLocaleString("en-IN")}
                 trend="↑ +20%"
-                onClick={() => navigate("/admin/crm/clients")}
+                onClick={() => navigate("/admin/sites")}
               />
             </>
           )}
@@ -347,7 +347,7 @@ export default function AdminDashboardPage() {
               title="Total Confirmed Sales"
               value={confirmedSales.toLocaleString("en-IN")}
               trend="↑ +16%"
-              onClick={() => navigate("/admin/crm")}
+              onClick={() => navigate("/admin/sales-funnel/won")}
             />
           )}
 

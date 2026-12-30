@@ -46,7 +46,8 @@ export default function AdminProtectedRoute({
     isSuperAdmin ||
     role === "ADMIN" ||
     role.includes("ADMIN") ||
-    role === "SUPER_ADMIN";
+    role === "SUPER_ADMIN" ||
+    (role !== "EMPLOYEE" && user?.isAdminPanelEnabled === true);
 
   if (!isAdmin) {
     return <Navigate to="/admin/login" replace />;

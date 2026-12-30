@@ -122,7 +122,13 @@ export function getPortalKeys(portalOrBool) {
 }
 
 async function performWebTokenRefresh(scope) {
-  const keys = getPortalKeys(scope);
+  let keys = getPortalKeys(scope);
+  if (keys.scope === "admin" && !localStorage.getItem(keys.refreshKey)) {
+    const superKeys = getPortalKeys("super");
+    if (localStorage.getItem(superKeys.refreshKey)) {
+      keys = superKeys;
+    }
+  }
   if (portalRefreshPromises[keys.scope]) {
     return portalRefreshPromises[keys.scope];
   }

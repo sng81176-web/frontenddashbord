@@ -13,16 +13,18 @@ import {
   CheckCircle2,
   XCircle,
   ArrowRight,
+  ArrowLeft,
+  UserPlus,
   Presentation,
   Award,
   MapPin,
-  Home,
   Calendar,
   Users,
 } from "lucide-react";
 import AdminAppLayout from "../layouts/AdminAppLayout";
 import ConfirmModal from "../../components/ConfirmModal";
 import api from "../../services/api";
+import { useAuth } from "../../context/AuthContext";
 import { ERP_THEME } from "../../constants/theme";
 
 const { colors, shadows } = ERP_THEME;
@@ -37,6 +39,16 @@ const STAGES = [
   { key: "WON", slug: "won", label: "Won" },
   { key: "LOST", slug: "lost", label: "Lost" },
 ];
+
+const PREVIOUS_STAGE = {
+  QUALIFIED: "NEW",
+  NOT_QUALIFIED: "NEW",
+  FLOOR_PLAN_UPDATED: "QUALIFIED",
+  BOQ_SHARED: "FLOOR_PLAN_UPDATED",
+  NEGOTIATION: "BOQ_SHARED",
+  WON: "NEGOTIATION",
+  LOST: "NEGOTIATION",
+};
 
 const PROPERTY_TYPES = [
   "1 BHK",
@@ -179,6 +191,9 @@ async function downloadFile(url, filename = "download") {
 
 export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
   const navigate = useNavigate();
+  const { user, isSuperAdmin } = useAuth();
+  const isAdminViewer =
+    isSuperAdmin || ["SUPER_ADMIN", "ADMIN"].includes(String(user?.role || "").toUpperCase());
   const [activeStage, setActiveStage] = useState(initialStage);
 
   useEffect(() => {
@@ -221,6 +236,9 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
     loading: false,
   });
   const [wonModal, setWonModal] = useState({ open: false, lead: null, finalValue: "", loading: false });
+  const [employees, setEmployees] = useState([]);
+  const [assignedToFilter, setAssignedToFilter] = useState("");
+  const [assignModal, setAssignModal] = useState({ open: false, lead: null, assignedToId: "", loading: false });
   const [newLeadSubTab, setNewLeadSubTab] = useState("ALL");
 
   const showToast = (msg, type = "success") => {
@@ -232,7 +250,9 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
     setLoading(true);
     try {
       const res = await api.get(
-        `/sales-funnel/leads?stage=${encodeURIComponent(activeStage)}&search=${encodeURIComponent(search.trim())}`
+        `/sales-funnel/leads?stage=${encodeURIComponent(activeStage)}&search=${encodeURIComponent(search.trim())}${
+          assignedToFilter ? `&assignedToId=${encodeURIComponent(assignedToFilter)}` : ""
+        }`
       );
       setLeads(res.data?.leads || res.data?.data || []);
       setStageCounts(res.data?.stageCounts || {});
@@ -241,11 +261,20 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
     } finally {
       setLoading(false);
     }
-  }, [activeStage, search]);
+  }, [activeStage, search, assignedToFilter]);
 
   useEffect(() => {
     fetchFunnelLeads();
   }, [fetchFunnelLeads]);
+
+  useEffect(() => {
+    api
+      .get("/sales-funnel/assignees")
+      .then((res) => {
+        setEmployees(res.data?.assignees || res.data?.data || []);
+      })
+      .catch(() => {});
+  }, []);
 
   const openCreateModal = () => {
     setLeadForm({
@@ -378,6 +407,37 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
       fetchFunnelLeads();
     } catch (err) {
       showToast(err.response?.data?.message || "Failed to update lead stage.", "error");
+    }
+  };
+
+  const handleBackStage = async (lead) => {
+    const prevStage = PREVIOUS_STAGE[activeStage];
+    if (!prevStage) return;
+    await handleStatusChange(lead, prevStage, {
+      notes: `Moved back from ${activeStage} to ${prevStage}`,
+    });
+  };
+
+  const handleAssignLead = async (e) => {
+    e.preventDefault();
+    if (!assignModal.lead) return;
+    setAssignModal((p) => ({ ...p, loading: true }));
+    try {
+      const lid = assignModal.lead.id || assignModal.lead._id;
+      await api.patch(`/sales-funnel/leads/${lid}/assign`, {
+        assignedToId: assignModal.assignedToId || null,
+      });
+      const emp = employees.find((x) => x.id === assignModal.assignedToId);
+      showToast(
+        emp
+          ? `${assignModal.lead.name} assigned to ${emp.fullName}.`
+          : `Assignment cleared for ${assignModal.lead.name}.`
+      );
+      setAssignModal({ open: false, lead: null, assignedToId: "", loading: false });
+      fetchFunnelLeads();
+    } catch (err) {
+      showToast(err.response?.data?.message || "Failed to assign lead.", "error");
+      setAssignModal((p) => ({ ...p, loading: false }));
     }
   };
 
@@ -654,6 +714,22 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
                 )}
               </div>
               <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+                {isAdminViewer && (
+                  <select
+                    value={assignedToFilter}
+                    onChange={(e) => setAssignedToFilter(e.target.value)}
+                    style={{ ...styles.input, width: "auto", minWidth: 185, marginBottom: 0 }}
+                    title="Filter by assigned team member"
+                  >
+                    <option value="">All Assignees</option>
+                    <option value="UNASSIGNED">Unassigned Only</option>
+                    {employees.map((emp) => (
+                      <option key={emp.id} value={emp.id}>
+                        {emp.fullName}{emp.role ? ` (${emp.role})` : ""}
+                      </option>
+                    ))}
+                  </select>
+                )}
                 <div style={{ position: "relative", minWidth: 270 }}>
                   <Search size={14} color="#716B60" style={{ position: "absolute", left: 10, top: 11 }} />
                   <input
@@ -740,6 +816,11 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
                       <td style={styles.td}>
                         <div style={{ fontWeight: 700, color: "#8A6D1B" }}>{l.leadNumber || lid.slice(0, 8)}</div>
                         <div style={{ fontWeight: 600 }}>{l.name}</div>
+                        {l.assignedToName && (
+                          <div style={{ fontSize: 11, color: "#6D5410", fontWeight: 600, marginTop: 2 }}>
+                            Assigned: {l.assignedToName}{l.assignedToRole ? ` (${l.assignedToRole})` : ""}
+                          </div>
+                        )}
                       </td>
                       <td style={styles.td}>
                         <div>{l.phone}</div>
@@ -764,8 +845,8 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
                       {(activeStage === "NEW" || activeStage === "QUALIFIED") && (
                         <td style={styles.td}>
                           {l.propertyType ? (
-                            <span style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "4px 10px", borderRadius: 8, background: "#FFFDF7", border: `1px solid ${colors.border}`, fontSize: 12, fontWeight: 700, color: colors.textPrimary }}>
-                              <Home size={12} color="#A77B16" /> {l.propertyType}
+                            <span style={{ display: "inline-flex", alignItems: "center", padding: "4px 10px", borderRadius: 8, background: "#FFFDF7", border: `1px solid ${colors.border}`, fontSize: 12, fontWeight: 700, color: colors.textPrimary, whiteSpace: "nowrap" }}>
+                              {l.propertyType}
                             </span>
                           ) : (
                             "—"
@@ -1160,6 +1241,34 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
                               </button>
                             </>
                           )}
+
+                          <button
+                            type="button"
+                            className="btn btn-secondary"
+                            style={styles.smBtn}
+                            onClick={() =>
+                              setAssignModal({
+                                open: true,
+                                lead: l,
+                                assignedToId: l.assignedToId || "",
+                                loading: false,
+                              })
+                            }
+                            title={l.assignedToName ? `Assigned to ${l.assignedToName}` : "Assign Lead"}
+                          >
+                            <UserPlus size={13} /> {l.assignedToName ? `Assigned (${l.assignedToName.split(" ")[0]})` : "Assign"}
+                          </button>
+                          {PREVIOUS_STAGE[activeStage] && (
+                            <button
+                              type="button"
+                              className="btn btn-secondary"
+                              style={styles.smBtn}
+                              onClick={() => handleBackStage(l)}
+                              title={`Move back to ${STAGES.find((s) => s.key === PREVIOUS_STAGE[activeStage])?.label || PREVIOUS_STAGE[activeStage]}`}
+                            >
+                              <ArrowLeft size={13} /> Back
+                            </button>
+                          )}
                         </div>
                       </td>
                       )}
@@ -1231,6 +1340,33 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
                                 onClick={() => setFloorPlanModal({ open: true, lead: l, file: null, loading: false })}
                               >
                                 <Upload size={13} /> Upload Floor Plan
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              className="btn btn-secondary"
+                              style={styles.smBtn}
+                              onClick={() =>
+                                setAssignModal({
+                                  open: true,
+                                  lead: l,
+                                  assignedToId: l.assignedToId || "",
+                                  loading: false,
+                                })
+                              }
+                              title={l.assignedToName ? `Assigned to ${l.assignedToName}` : "Assign Lead"}
+                            >
+                              <UserPlus size={13} /> {l.assignedToName ? `Assigned (${l.assignedToName.split(" ")[0]})` : "Assign"}
+                            </button>
+                            {PREVIOUS_STAGE[activeStage] && (
+                              <button
+                                type="button"
+                                className="btn btn-secondary"
+                                style={styles.smBtn}
+                                onClick={() => handleBackStage(l)}
+                                title={`Move back to ${STAGES.find((s) => s.key === PREVIOUS_STAGE[activeStage])?.label || PREVIOUS_STAGE[activeStage]}`}
+                              >
+                                <ArrowLeft size={13} /> Back
                               </button>
                             )}
                           </div>
@@ -1445,6 +1581,12 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
             </div>
             <div style={{ fontSize: 13, lineHeight: 1.8 }}>
               <div><strong>Stage:</strong> {STAGES.find((s) => s.key === viewLead.status)?.label || viewLead.status}</div>
+              <div>
+                <strong>Assigned To:</strong>{" "}
+                {viewLead.assignedToName
+                  ? `${viewLead.assignedToName}${viewLead.assignedToRole ? ` (${viewLead.assignedToRole})` : ""}`
+                  : "Unassigned"}
+              </div>
               <div><strong>Phone:</strong> {viewLead.phone}</div>
               <div><strong>Email:</strong> {viewLead.email || "—"}</div>
               <div><strong>City:</strong> {viewLead.city || viewLead.location || "—"}</div>
@@ -1566,6 +1708,82 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
               </button>
               <button type="submit" className="btn btn-primary" style={{ background: "#15803D", borderColor: "#15803D", color: "#FFFFFF" }}>
                 Confirm WON
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Assign Lead Modal */}
+      {assignModal.open && (
+        <div style={styles.modalBackdrop}>
+          <form onSubmit={handleAssignLead} style={styles.modalCard}>
+            <h3 style={styles.modalTitle}>Assign Lead — {assignModal.lead?.name}</h3>
+            <p style={{ fontSize: 12.5, color: colors.textMuted, margin: "0 0 8px 0" }}>
+              Select a team member to assign this lead to, or choose Unassigned to clear.
+            </p>
+            <select
+              value={assignModal.assignedToId}
+              onChange={(e) => setAssignModal((p) => ({ ...p, assignedToId: e.target.value }))}
+              style={styles.input}
+            >
+              <option value="">-- Unassigned --</option>
+              {employees.map((emp) => (
+                <option key={emp.id} value={emp.id}>
+                  {emp.fullName}
+                  {emp.role ? ` — ${emp.role}` : ""}
+                  {emp.designation ? ` (${emp.designation})` : ""}
+                </option>
+              ))}
+            </select>
+            {(() => {
+              const selectedEmp = employees.find((e) => e.id === assignModal.assignedToId);
+              if (!selectedEmp?.email) return null;
+              const accessLink = `${window.location.origin}/admin/login?invite=${btoa(selectedEmp.email)}&redirect=/admin/sales-funnel`;
+              return (
+                <div
+                  style={{
+                    marginTop: 8,
+                    marginBottom: 8,
+                    padding: "10px 12px",
+                    borderRadius: 10,
+                    background: "#FFFDF7",
+                    border: `1px solid ${colors.border}`,
+                    fontSize: 12,
+                  }}
+                >
+                  <div style={{ fontWeight: 700, color: "#8A6D1B", marginBottom: 4 }}>
+                    Assignee Login & Access Link ({selectedEmp.fullName})
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                    <span style={{ color: colors.textMuted, wordBreak: "break-all", flex: 1 }}>
+                      {accessLink}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      style={styles.smBtn}
+                      onClick={() => {
+                        navigator.clipboard?.writeText(accessLink);
+                        showToast(`Access link copied for ${selectedEmp.fullName}.`);
+                      }}
+                    >
+                      Copy Link
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
+            <div style={styles.modalFooter}>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setAssignModal({ open: false, lead: null, assignedToId: "", loading: false })}
+              >
+                Cancel
+              </button>
+              <button type="submit" className="btn btn-primary" disabled={assignModal.loading}>
+                {assignModal.loading ? "Saving..." : "Save Assignment"}
               </button>
             </div>
           </form>

@@ -95,9 +95,47 @@ export default function AdminLoginPage() {
         return;
       }
 
-      navigate(
-        role === "SUPER_ADMIN" ? "/super-admin/dashboard" : "/admin/dashboard",
-      );
+      const params = new URLSearchParams(window.location.search);
+      const redirectParam = params.get("redirect");
+      if (redirectParam && redirectParam.startsWith("/admin/")) {
+        navigate(redirectParam);
+        return;
+      }
+
+      if (role === "SUPER_ADMIN") {
+        navigate("/super-admin/dashboard");
+        return;
+      }
+
+      const perms = user?.permissions || {};
+      const canView = (k) => {
+        const mod = perms[k];
+        if (mod === undefined) return true;
+        if (typeof mod === "boolean") return mod;
+        return mod?.view !== false;
+      };
+
+      if (canView("dashboard")) {
+        navigate("/admin/dashboard");
+        return;
+      }
+
+      const routePriority = [
+        { key: "crm_leads", path: "/admin/sales-funnel" },
+        { key: "projects", path: "/admin/dip" },
+        { key: "sites", path: "/admin/sites" },
+        { key: "quotations", path: "/admin/quotations" },
+        { key: "quotation", path: "/admin/quotations" },
+        { key: "tasks", path: "/admin/tasks" },
+        { key: "employees", path: "/admin/employees" },
+        { key: "attendance", path: "/admin/attendance" },
+        { key: "offer_letters", path: "/admin/offer-letters" },
+        { key: "transactions", path: "/admin/transactions" },
+        { key: "reports", path: "/admin/reports" },
+        { key: "profile", path: "/admin/settings" },
+      ];
+      const firstAllowed = routePriority.find((r) => canView(r.key));
+      navigate(firstAllowed ? firstAllowed.path : "/admin/dashboard");
     } catch (err) {
       setError(
         err.response?.data?.message ||
@@ -135,9 +173,9 @@ export default function AdminLoginPage() {
           <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: "0.08em", color: "#A77B16", textTransform: "uppercase", marginBottom: 4 }}>
             ARU Home Solutions
           </div>
-          <h1 style={styles.title}>Admin Portal</h1>
+          <h1 style={styles.title}>Super Admin Portal</h1>
           <p style={styles.subtitle}>
-            Sign in with your Admin credentials to access management controls
+            Sign in with your Super Admin credentials to access management controls
           </p>
         </div>
 
@@ -149,7 +187,7 @@ export default function AdminLoginPage() {
 
         <form onSubmit={handleSubmit} style={styles.form}>
           <div style={styles.field}>
-            <label style={styles.label}>Admin Email / Phone / ID</label>
+            <label style={styles.label}>Super Admin Email / Phone / ID</label>
             <input
               type="text"
               placeholder="e.g. admin@aruhomesolutions.com"
@@ -201,7 +239,7 @@ export default function AdminLoginPage() {
           </div>
 
           <button type="submit" disabled={loading} style={styles.button}>
-            {loading ? "Authenticating..." : "Sign In to Admin Dashboard"}
+            {loading ? "Authenticating..." : "Sign In to Dashboard"}
           </button>
 
           {/* Forgot Password link */}
@@ -219,20 +257,6 @@ export default function AdminLoginPage() {
             </a>
           </div>
         </form>
-
-        <div style={styles.footer}>
-          <span>Employee or Super Admin? </span>
-          <a
-            href="/login"
-            style={{
-              color: "#C49A32",
-              textDecoration: "none",
-              fontWeight: 600,
-            }}
-          >
-            Sign in at Main Portal
-          </a>
-        </div>
       </div>
     </div>
   );
