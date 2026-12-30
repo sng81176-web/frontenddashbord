@@ -171,12 +171,28 @@ async function performWebTokenRefresh(scope) {
   return portalRefreshPromises[keys.scope];
 }
 
-// ── Response interceptor: silent token refresh before logout on 401 ────────
+// ── Response interceptor: retry cold-starts + silent token refresh on 401 ──
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error?.config;
     const status = error?.response?.status;
+
+    const isTransientGatewayOrNetworkError =
+      originalRequest &&
+      error?.code !== "ERR_CANCELED" &&
+      !(originalRequest.data instanceof FormData) &&
+      (!error?.response || status === 502 || status === 503 || status === 504);
+
+    if (isTransientGatewayOrNetworkError) {
+      originalRequest._networkRetryCount =
+        (originalRequest._networkRetryCount || 0) + 1;
+      if (originalRequest._networkRetryCount <= 2) {
+        const delayMs = originalRequest._networkRetryCount * 1500;
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+        return api(originalRequest);
+      }
+    }
 
     if (
       status === 401 &&
