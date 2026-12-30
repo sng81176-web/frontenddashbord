@@ -530,6 +530,17 @@ export default function AdminProjectsManagementPage() {
             >
               ✕ Reject
             </button>
+            {task.status !== "PENDING" && (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                style={{ ...styles.pillBtn }}
+                onClick={() => handleTaskUpdate(task.id, { status: "PENDING", remarks: remarksMap[task.id] ?? "" })}
+                title="Reset task back to Pending"
+              >
+                ↺ Back
+              </button>
+            )}
           </div>
         </div>
 

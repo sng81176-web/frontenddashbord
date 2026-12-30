@@ -15,8 +15,11 @@ import {
   Layers,
   Calendar,
   PlayCircle,
+  Trash2,
+  ArrowLeft,
 } from "lucide-react";
 import AdminAppLayout from "../layouts/AdminAppLayout";
+import ConfirmModal from "../../components/ConfirmModal";
 import api from "../../services/api";
 import { ERP_THEME } from "../../constants/theme";
 
@@ -130,11 +133,13 @@ export default function AdminDipPage() {
   const [boardError, setBoardError] = useState("");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [activeStageNum, setActiveStageNum] = useState(1);
   const [toast, setToast] = useState({ msg: "", type: "success" });
 
   // Active Project Modal
   const [selectedCard, setSelectedCard] = useState(null);
   const [remarks, setRemarks] = useState("");
+  const [deleteConfirm, setDeleteConfirm] = useState({ open: false, type: null, id: null, label: "", loading: false });
   const [assignedToName, setAssignedToName] = useState("");
   const [measurementDate, setMeasurementDate] = useState("");
   const [nextFollowUpAt, setNextFollowUpAt] = useState("");
@@ -201,26 +206,33 @@ export default function AdminDipPage() {
     }
   };
 
-  const handleStageAction = async (action) => {
-    if (!selectedCard) return;
+  const handleStageAction = async (action, cardOverride = null) => {
+    const targetCard = cardOverride || selectedCard;
+    if (!targetCard) return;
     setActionLoading(true);
     try {
-      await api.patch(`/dip/projects/${selectedCard.id}/stage`, {
+      await api.patch(`/dip/projects/${targetCard.id}/stage`, {
         action,
-        remarks,
-        assignedToName,
-        measurementDate: measurementDate || null,
-        nextFollowUpAt: nextFollowUpAt || null,
+        remarks: cardOverride ? "" : remarks,
+        assignedToName: cardOverride ? targetCard.assignedToName : assignedToName,
+        measurementDate: cardOverride ? targetCard.measurementDate : (measurementDate || null),
+        nextFollowUpAt: cardOverride ? targetCard.nextFollowUpAt : (nextFollowUpAt || null),
       });
       const msgMap = {
         DATES: "Measurement & Follow Up dates saved.",
         SUBMIT: "Submitted for approval.",
         APPROVE: "Stage approved! Project moved to next stage.",
         REJECT: "Stage rejected and retained in current stage.",
+        BACK: "Project moved back to previous stage.",
         ASSIGN: "Assigned team member updated.",
         REMARKS: "Remarks saved.",
       };
       showToast(msgMap[action] || "Updated.");
+      if (action === "BACK" && (targetCard.currentStageNumber || 1) > 1) {
+        setActiveStageNum(Math.max(1, (targetCard.currentStageNumber || 2) - 1));
+      } else if (action === "APPROVE") {
+        setActiveStageNum(Math.min((board.stages || []).length || 8, (targetCard.currentStageNumber || 1) + 1));
+      }
       setSelectedCard(null);
       fetchBoard();
     } catch (err) {
@@ -244,6 +256,32 @@ export default function AdminDipPage() {
       showToast(err.response?.data?.message || "Failed to move project to Projects Management.", "error");
     } finally {
       setActionLoading(false);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteConfirm.id || !selectedCard) return;
+    setDeleteConfirm((p) => ({ ...p, loading: true }));
+    try {
+      if (deleteConfirm.type === "DOC") {
+        await api.delete(`/dip/projects/${selectedCard.id}/documents/${deleteConfirm.id}`);
+        setSelectedCard((prev) =>
+          prev
+            ? { ...prev, documents: (prev.documents || []).filter((d) => d.id !== deleteConfirm.id) }
+            : prev
+        );
+        showToast("Document deleted.");
+        fetchBoard();
+      } else if (deleteConfirm.type === "PROJECT") {
+        await api.delete(`/dip/projects/${deleteConfirm.id}`);
+        showToast("DIP project deleted.");
+        setSelectedCard(null);
+        fetchBoard();
+      }
+      setDeleteConfirm({ open: false, type: null, id: null, label: "", loading: false });
+    } catch (err) {
+      showToast(err.response?.data?.message || "Delete failed.", "error");
+      setDeleteConfirm((p) => ({ ...p, loading: false }));
     }
   };
 
@@ -421,13 +459,73 @@ export default function AdminDipPage() {
         </div>
       </div>
 
-      {/* 3. Side-by-Side: 10-Stage Timeline (Left) + Follow Up Scheduled Leads (Right) */}
+      {/* Stage CTA Tabs (compact horizontal selector) */}
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14 }}>
+        {stages.map((st) => {
+          const isActive = activeStageNum === st.stageNumber;
+          return (
+            <button
+              key={st.stageNumber}
+              type="button"
+              onClick={() => setActiveStageNum(st.stageNumber)}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 7,
+                padding: "8px 13px",
+                borderRadius: 10,
+                fontSize: 12.5,
+                fontWeight: isActive ? 700 : 600,
+                cursor: "pointer",
+                border: isActive ? "1.5px solid #A77B16" : "1px solid #E9E1D0",
+                background: isActive ? "linear-gradient(135deg, #F6DC8D 0%, #C49A32 100%)" : "#FFFFFF",
+                color: isActive ? "#292929" : "#716B60",
+              }}
+            >
+              <span>{st.stageNumber}. {st.stageName}</span>
+              <span
+                style={{
+                  padding: "1px 7px",
+                  borderRadius: 999,
+                  fontSize: 11,
+                  background: isActive ? "#FFFFFF" : "#FBF4E3",
+                  color: "#8A6D1B",
+                  fontWeight: 700,
+                }}
+              >
+                {st.projects.length}
+              </span>
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => setActiveStageNum("ALL")}
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 6,
+            padding: "8px 13px",
+            borderRadius: 10,
+            fontSize: 12.5,
+            fontWeight: activeStageNum === "ALL" ? 700 : 600,
+            cursor: "pointer",
+            border: activeStageNum === "ALL" ? "1.5px solid #A77B16" : "1px solid #E9E1D0",
+            background: activeStageNum === "ALL" ? "linear-gradient(135deg, #F6DC8D 0%, #C49A32 100%)" : "#FFFDF7",
+            color: activeStageNum === "ALL" ? "#292929" : "#716B60",
+          }}
+        >
+          All Stages
+        </button>
+      </div>
+
+      {/* 3. Side-by-Side: Selected Stage (Left) + Follow Up Scheduled Leads (Right) */}
       {loading ? (
         <div style={styles.card}>Loading Design In Progress (DIP) workflow...</div>
       ) : (
         <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 2fr) minmax(290px, 1fr)", gap: 16, alignItems: "start" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-            {stages.map((st) => (
+            {(activeStageNum === "ALL" ? stages : stages.filter((s) => s.stageNumber === activeStageNum)).map((st) => (
               <div key={st.stageNumber} style={styles.stageCard}>
                 <div style={styles.stageHeader}>
                   <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -508,25 +606,39 @@ export default function AdminDipPage() {
                             <Calendar size={12} /> Next Follow Up: {formatShortDate(card.nextFollowUpAt)}
                           </div>
                         )}
-                        <div style={{ marginTop: 8, paddingTop: 8, borderTop: "1px solid #F3EDE0", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 11.5, color: "#8A6D1B", fontWeight: 700 }}>
+                        <div style={{ marginTop: 8, paddingTop: 8, borderTop: "1px solid #F3EDE0", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, fontSize: 11.5, color: "#8A6D1B", fontWeight: 700 }}>
                           <span>{card.documents?.length || 0} Document(s)</span>
                           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                            {card.currentStageNumber === 8 && (
+                            {card.currentStageNumber > 1 && (
                               <button
                                 type="button"
-                                className="btn btn-primary"
-                                style={{ padding: "4px 10px", fontSize: 11, fontWeight: 700 }}
+                                className="btn btn-secondary"
+                                style={{ padding: "3px 8px", fontSize: 11, fontWeight: 700 }}
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  handleOrderRaisedAndMove(card.id, card.projectName);
+                                  handleStageAction("BACK", card);
                                 }}
+                                disabled={actionLoading}
                               >
-                                Order Raised &amp; Move to Projects Management →
+                                ← Back
                               </button>
                             )}
-                            <span>Open Actions →</span>
+                            <span style={{ whiteSpace: "nowrap" }}>Open Actions →</span>
                           </div>
                         </div>
+                        {card.currentStageNumber === 8 && (
+                          <button
+                            type="button"
+                            className="btn btn-primary"
+                            style={{ width: "100%", marginTop: 10, padding: "7px 12px", fontSize: 12, fontWeight: 700, justifyContent: "center" }}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleOrderRaisedAndMove(card.id, card.projectName);
+                            }}
+                          >
+                            Order Raised &amp; Move to Projects Management →
+                          </button>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -792,6 +904,22 @@ export default function AdminDipPage() {
                           >
                             <Download size={12} /> Download
                           </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDeleteConfirm({
+                                open: true,
+                                type: "DOC",
+                                id: doc.id,
+                                label: doc.fileName || "this document",
+                                loading: false,
+                              })
+                            }
+                            className="btn btn-secondary"
+                            style={{ ...styles.xsBtn, color: "#DC2626", borderColor: "#FECACA", background: "#FEF2F2" }}
+                          >
+                            <Trash2 size={12} /> Delete
+                          </button>
                         </div>
                       </div>
                     );
@@ -801,7 +929,37 @@ export default function AdminDipPage() {
             </div>
 
             {/* Manual Approval Workflow Actions */}
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end", marginBottom: 16 }}>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  style={{ color: "#DC2626", borderColor: "#FECACA", background: "#FEF2F2" }}
+                  onClick={() =>
+                    setDeleteConfirm({
+                      open: true,
+                      type: "PROJECT",
+                      id: selectedCard.id,
+                      label: selectedCard.projectName || "this DIP project",
+                      loading: false,
+                    })
+                  }
+                  disabled={actionLoading}
+                >
+                  <Trash2 size={13} /> Delete Project
+                </button>
+                {selectedCard.currentStageNumber > 1 && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => handleStageAction("BACK")}
+                    disabled={actionLoading}
+                  >
+                    <ArrowLeft size={13} /> Back
+                  </button>
+                )}
+              </div>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
               <button
                 type="button"
                 className="btn btn-secondary"
@@ -838,6 +996,7 @@ export default function AdminDipPage() {
                   Order Raised &amp; Move to Projects Management →
                 </button>
               )}
+              </div>
             </div>
 
             {/* Stage Duration & History Table */}
@@ -881,6 +1040,16 @@ export default function AdminDipPage() {
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        isOpen={deleteConfirm.open}
+        title={deleteConfirm.type === "DOC" ? "Delete Document" : "Delete DIP Project"}
+        message={`Are you sure you want to delete "${deleteConfirm.label}"?`}
+        confirmText="Yes, Delete"
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setDeleteConfirm({ open: false, type: null, id: null, label: "", loading: false })}
+        loading={deleteConfirm.loading}
+      />
     </AdminAppLayout>
   );
 }

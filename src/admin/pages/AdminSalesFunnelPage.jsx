@@ -435,9 +435,23 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
   const handleBackStage = async (lead) => {
     const prevStage = PREVIOUS_STAGE[activeStage];
     if (!prevStage) return;
-    await handleStatusChange(lead, prevStage, {
-      notes: `Moved back from ${activeStage} to ${prevStage}`,
-    });
+    try {
+      await api.patch(`/sales-funnel/leads/${lead.id || lead._id}/status`, {
+        status: prevStage,
+        notes: `Moved back from ${activeStage} to ${prevStage}`,
+      });
+      const prevMeta = STAGES.find((s) => s.key === prevStage);
+      showToast(`${lead.name} moved back to ${prevMeta?.label || prevStage}.`);
+      setActiveStage(prevStage);
+      setStageSubFilter("ALL");
+      if (prevMeta?.slug) {
+        navigate(`/admin/sales-funnel/${prevMeta.slug}`);
+      } else {
+        fetchFunnelLeads();
+      }
+    } catch (err) {
+      showToast(err.response?.data?.message || "Failed to move lead back.", "error");
+    }
   };
 
   const handleAssignLead = async (e) => {
