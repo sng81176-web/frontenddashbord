@@ -167,15 +167,41 @@ function formatDate(d) {
 
 function resolveFileUrl(u) {
   if (!u) return "";
-  return u.startsWith("http") ? u : `${API_ORIGIN}${u}`;
+  return u.startsWith("http") || u.startsWith("data:") || u.startsWith("blob:") ? u : `${API_ORIGIN}${u}`;
 }
 
-async function downloadFile(url, filename = "download") {
+function urlToBlobSync(dataUri) {
+  const [header, b64] = String(dataUri).split(",");
+  const mime = (header.match(/data:([^;]+)/) || [])[1] || "application/octet-stream";
+  const bin = atob(b64 || "");
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type: mime });
+}
+
+async function fetchAsBlob(url) {
+  if (String(url).startsWith("data:")) return urlToBlobSync(url);
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("File not found on server storage — please re-upload it.");
+  return res.blob();
+}
+
+async function viewFile(url, onError) {
   if (!url) return;
   try {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error("Download failed");
-    const blob = await res.blob();
+    const blob = await fetchAsBlob(url);
+    const blobUrl = URL.createObjectURL(blob);
+    window.open(blobUrl, "_blank", "noopener,noreferrer");
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+  } catch (err) {
+    if (onError) onError(err?.message || "Unable to open file.");
+  }
+}
+
+async function downloadFile(url, filename = "download", onError) {
+  if (!url) return;
+  try {
+    const blob = await fetchAsBlob(url);
     const blobUrl = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = blobUrl;
@@ -184,8 +210,8 @@ async function downloadFile(url, filename = "download") {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
-  } catch {
-    window.open(url, "_blank", "noopener,noreferrer");
+  } catch (err) {
+    if (onError) onError(err?.message || "Unable to download file.");
   }
 }
 
@@ -1002,12 +1028,17 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
                         <td style={styles.td}>
                           {fpUrl ? (
                             <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                              <a href={fpUrl} target="_blank" rel="noreferrer" className="btn btn-secondary" style={styles.smBtn}>
-                                <Eye size={13} /> View
-                              </a>
                               <button
                                 type="button"
-                                onClick={() => downloadFile(fpUrl, l.floorPlanName || "floor-plan")}
+                                onClick={() => viewFile(fpUrl, (msg) => showToast(msg, "error"))}
+                                className="btn btn-secondary"
+                                style={styles.smBtn}
+                              >
+                                <Eye size={13} /> View
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => downloadFile(fpUrl, l.floorPlanName || "floor-plan", (msg) => showToast(msg, "error"))}
                                 className="btn btn-secondary"
                                 style={styles.smBtn}
                               >
@@ -1061,12 +1092,17 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
                                   <div style={{ display: "flex", gap: 4, marginTop: 4, flexWrap: "wrap" }}>
                                     {presUrl && (
                                       <>
-                                        <a href={presUrl} target="_blank" rel="noreferrer" className="btn btn-secondary" style={styles.xsBtn}>
-                                          <Eye size={12} /> View
-                                        </a>
                                         <button
                                           type="button"
-                                          onClick={() => downloadFile(presUrl, l.presentationDetails.name || "presentation")}
+                                          onClick={() => viewFile(presUrl, (msg) => showToast(msg, "error"))}
+                                          className="btn btn-secondary"
+                                          style={styles.xsBtn}
+                                        >
+                                          <Eye size={12} /> View
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => downloadFile(presUrl, l.presentationDetails.name || "presentation", (msg) => showToast(msg, "error"))}
                                           className="btn btn-secondary"
                                           style={styles.xsBtn}
                                         >

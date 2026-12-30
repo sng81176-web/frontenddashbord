@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Search,
@@ -17,6 +17,8 @@ import {
   PlayCircle,
   Trash2,
   ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import AdminAppLayout from "../layouts/AdminAppLayout";
 import ConfirmModal from "../../components/ConfirmModal";
@@ -28,15 +30,41 @@ const API_ORIGIN = (import.meta.env.VITE_API_URL || "http://localhost:5001/api")
 
 function resolveFileUrl(u) {
   if (!u) return "";
-  return u.startsWith("http") ? u : `${API_ORIGIN}${u}`;
+  return u.startsWith("http") || u.startsWith("data:") || u.startsWith("blob:") ? u : `${API_ORIGIN}${u}`;
 }
 
-async function downloadFile(url, filename = "document") {
+function urlToBlobSync(dataUri) {
+  const [header, b64] = String(dataUri).split(",");
+  const mime = (header.match(/data:([^;]+)/) || [])[1] || "application/octet-stream";
+  const bin = atob(b64 || "");
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type: mime });
+}
+
+async function fetchAsBlob(url) {
+  if (String(url).startsWith("data:")) return urlToBlobSync(url);
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("File not found on server storage — please delete and re-upload.");
+  return res.blob();
+}
+
+async function viewFile(url, onError) {
   if (!url) return;
   try {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error("Download failed");
-    const blob = await res.blob();
+    const blob = await fetchAsBlob(url);
+    const blobUrl = URL.createObjectURL(blob);
+    window.open(blobUrl, "_blank", "noopener,noreferrer");
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+  } catch (err) {
+    if (onError) onError(err?.message || "Unable to open file.");
+  }
+}
+
+async function downloadFile(url, filename = "document", onError) {
+  if (!url) return;
+  try {
+    const blob = await fetchAsBlob(url);
     const blobUrl = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = blobUrl;
@@ -45,8 +73,8 @@ async function downloadFile(url, filename = "document") {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
-  } catch {
-    window.open(url, "_blank", "noopener,noreferrer");
+  } catch (err) {
+    if (onError) onError(err?.message || "Unable to download file.");
   }
 }
 
@@ -127,13 +155,13 @@ const FILTER_TABS = [
 
 export default function AdminDipPage() {
   const navigate = useNavigate();
+  const stageRowRefs = useRef({});
   const [board, setBoard] = useState({ summary: {}, stages: [] });
   const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
   const [boardError, setBoardError] = useState("");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
-  const [activeStageNum, setActiveStageNum] = useState(1);
   const [toast, setToast] = useState({ msg: "", type: "success" });
 
   // Active Project Modal
@@ -228,11 +256,6 @@ export default function AdminDipPage() {
         REMARKS: "Remarks saved.",
       };
       showToast(msgMap[action] || "Updated.");
-      if (action === "BACK" && (targetCard.currentStageNumber || 1) > 1) {
-        setActiveStageNum(Math.max(1, (targetCard.currentStageNumber || 2) - 1));
-      } else if (action === "APPROVE") {
-        setActiveStageNum(Math.min((board.stages || []).length || 8, (targetCard.currentStageNumber || 1) + 1));
-      }
       setSelectedCard(null);
       fetchBoard();
     } catch (err) {
@@ -459,73 +482,13 @@ export default function AdminDipPage() {
         </div>
       </div>
 
-      {/* Stage CTA Tabs (compact horizontal selector) */}
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14 }}>
-        {stages.map((st) => {
-          const isActive = activeStageNum === st.stageNumber;
-          return (
-            <button
-              key={st.stageNumber}
-              type="button"
-              onClick={() => setActiveStageNum(st.stageNumber)}
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 7,
-                padding: "8px 13px",
-                borderRadius: 10,
-                fontSize: 12.5,
-                fontWeight: isActive ? 700 : 600,
-                cursor: "pointer",
-                border: isActive ? "1.5px solid #A77B16" : "1px solid #E9E1D0",
-                background: isActive ? "linear-gradient(135deg, #F6DC8D 0%, #C49A32 100%)" : "#FFFFFF",
-                color: isActive ? "#292929" : "#716B60",
-              }}
-            >
-              <span>{st.stageNumber}. {st.stageName}</span>
-              <span
-                style={{
-                  padding: "1px 7px",
-                  borderRadius: 999,
-                  fontSize: 11,
-                  background: isActive ? "#FFFFFF" : "#FBF4E3",
-                  color: "#8A6D1B",
-                  fontWeight: 700,
-                }}
-              >
-                {st.projects.length}
-              </span>
-            </button>
-          );
-        })}
-        <button
-          type="button"
-          onClick={() => setActiveStageNum("ALL")}
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 6,
-            padding: "8px 13px",
-            borderRadius: 10,
-            fontSize: 12.5,
-            fontWeight: activeStageNum === "ALL" ? 700 : 600,
-            cursor: "pointer",
-            border: activeStageNum === "ALL" ? "1.5px solid #A77B16" : "1px solid #E9E1D0",
-            background: activeStageNum === "ALL" ? "linear-gradient(135deg, #F6DC8D 0%, #C49A32 100%)" : "#FFFDF7",
-            color: activeStageNum === "ALL" ? "#292929" : "#716B60",
-          }}
-        >
-          All Stages
-        </button>
-      </div>
-
-      {/* 3. Side-by-Side: Selected Stage (Left) + Follow Up Scheduled Leads (Right) */}
+      {/* 3. Side-by-Side: 8-Stage Timeline (Left) + Follow Up Scheduled Leads (Right) */}
       {loading ? (
         <div style={styles.card}>Loading Design In Progress (DIP) workflow...</div>
       ) : (
         <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 2fr) minmax(290px, 1fr)", gap: 16, alignItems: "start" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-            {(activeStageNum === "ALL" ? stages : stages.filter((s) => s.stageNumber === activeStageNum)).map((st) => (
+            {stages.map((st) => (
               <div key={st.stageNumber} style={styles.stageCard}>
                 <div style={styles.stageHeader}>
                   <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -537,7 +500,55 @@ export default function AdminDipPage() {
                       </div>
                     </div>
                   </div>
-                  <span style={styles.countPill}>{st.projects.length} Project(s)</span>
+                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        stageRowRefs.current[st.stageNumber]?.scrollBy({ left: -320, behavior: "smooth" })
+                      }
+                      disabled={st.projects.length === 0}
+                      title="Scroll Left"
+                      style={{
+                        width: 28,
+                        height: 28,
+                        borderRadius: 8,
+                        border: "1px solid #E9E1D0",
+                        background: "#FFFFFF",
+                        color: "#8A6D1B",
+                        opacity: st.projects.length === 0 ? 0.45 : 1,
+                        display: "inline-flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        cursor: st.projects.length === 0 ? "default" : "pointer",
+                      }}
+                    >
+                      <ChevronLeft size={15} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        stageRowRefs.current[st.stageNumber]?.scrollBy({ left: 320, behavior: "smooth" })
+                      }
+                      disabled={st.projects.length === 0}
+                      title="Scroll Right"
+                      style={{
+                        width: 28,
+                        height: 28,
+                        borderRadius: 8,
+                        border: "1px solid #E9E1D0",
+                        background: "#FFFFFF",
+                        color: "#8A6D1B",
+                        opacity: st.projects.length === 0 ? 0.45 : 1,
+                        display: "inline-flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        cursor: st.projects.length === 0 ? "default" : "pointer",
+                      }}
+                    >
+                      <ChevronRight size={15} />
+                    </button>
+                    <span style={styles.countPill}>{st.projects.length} Project(s)</span>
+                  </div>
                 </div>
 
                 {st.projects.length === 0 ? (
@@ -545,7 +556,12 @@ export default function AdminDipPage() {
                     No projects currently in {st.stageName}.
                   </div>
                 ) : (
-                  <div style={styles.projectCardsGrid}>
+                  <div
+                    ref={(el) => {
+                      stageRowRefs.current[st.stageNumber] = el;
+                    }}
+                    style={styles.projectCardsGrid}
+                  >
                     {st.projects.map((card) => (
                       <div
                         key={card.id}
@@ -893,12 +909,17 @@ export default function AdminDipPage() {
                           <strong>{doc.fileName}</strong> • {doc.uploadedBy || "Admin"} ({formatDateTime(doc.createdAt)})
                         </span>
                         <div style={{ display: "flex", gap: 6 }}>
-                          <a href={url} target="_blank" rel="noreferrer" className="btn btn-secondary" style={styles.xsBtn}>
-                            <Eye size={12} /> View
-                          </a>
                           <button
                             type="button"
-                            onClick={() => downloadFile(url, doc.fileName || "document")}
+                            onClick={() => viewFile(url, (msg) => showToast(msg, "error"))}
+                            className="btn btn-secondary"
+                            style={styles.xsBtn}
+                          >
+                            <Eye size={12} /> View
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => downloadFile(url, doc.fileName || "document", (msg) => showToast(msg, "error"))}
                             className="btn btn-secondary"
                             style={styles.xsBtn}
                           >
@@ -1121,12 +1142,18 @@ const styles = {
     color: "#8A6D1B",
   },
   projectCardsGrid: {
-    display: "grid",
-    gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
+    display: "flex",
+    flexDirection: "row",
+    flexWrap: "nowrap",
     gap: 12,
-    padding: 14,
+    padding: "12px 14px 14px 14px",
+    overflowX: "auto",
+    scrollBehavior: "smooth",
   },
   projectCard: {
+    flex: "0 0 300px",
+    minWidth: 300,
+    maxWidth: 320,
     border: "1px solid #E9E1D0",
     borderRadius: 10,
     padding: 12,

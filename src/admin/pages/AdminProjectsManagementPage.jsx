@@ -30,7 +30,52 @@ const API_ORIGIN = (import.meta.env.VITE_API_URL || "http://localhost:5001/api")
 
 function resolveFileUrl(u) {
   if (!u) return "";
-  return u.startsWith("http") ? u : `${API_ORIGIN}${u}`;
+  return u.startsWith("http") || u.startsWith("data:") || u.startsWith("blob:") ? u : `${API_ORIGIN}${u}`;
+}
+
+function urlToBlobSync(dataUri) {
+  const [header, b64] = String(dataUri).split(",");
+  const mime = (header.match(/data:([^;]+)/) || [])[1] || "application/octet-stream";
+  const bin = atob(b64 || "");
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type: mime });
+}
+
+async function fetchAsBlob(url) {
+  if (String(url).startsWith("data:")) return urlToBlobSync(url);
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("File not found on server storage — please re-upload it.");
+  return res.blob();
+}
+
+async function viewFile(url, onError) {
+  if (!url) return;
+  try {
+    const blob = await fetchAsBlob(url);
+    const blobUrl = URL.createObjectURL(blob);
+    window.open(blobUrl, "_blank", "noopener,noreferrer");
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+  } catch (err) {
+    if (onError) onError(err?.message || "Unable to open file.");
+  }
+}
+
+async function downloadFile(url, filename = "attachment", onError) {
+  if (!url) return;
+  try {
+    const blob = await fetchAsBlob(url);
+    const blobUrl = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = blobUrl;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
+  } catch (err) {
+    if (onError) onError(err?.message || "Unable to download file.");
+  }
 }
 
 function formatDate(d) {
@@ -499,12 +544,12 @@ export default function AdminProjectsManagementPage() {
             </label>
             {attUrl ? (
               <>
-                <a href={attUrl} target="_blank" rel="noreferrer" className="btn btn-secondary" style={styles.pillBtn}>
+                <button type="button" onClick={() => viewFile(attUrl, (msg) => showToast(msg, "error"))} className="btn btn-secondary" style={styles.pillBtn}>
                   <Eye size={12} /> View
-                </a>
-                <a href={attUrl} download={task.attachmentName || "attachment"} className="btn btn-secondary" style={styles.pillBtn}>
+                </button>
+                <button type="button" onClick={() => downloadFile(attUrl, task.attachmentName || "attachment", (msg) => showToast(msg, "error"))} className="btn btn-secondary" style={styles.pillBtn}>
                   <Download size={12} /> Download
-                </a>
+                </button>
               </>
             ) : (
               <span className="btn btn-secondary" style={{ ...styles.pillBtn, opacity: 0.45, pointerEvents: "none" }}>
@@ -686,12 +731,12 @@ export default function AdminProjectsManagementPage() {
                           )}
                           {ph.remarks && <div style={{ fontSize: 10, color: "#292929" }}>{ph.remarks}</div>}
                           <div style={{ display: "flex", gap: 4, marginTop: 4 }}>
-                            <a href={pUrl} target="_blank" rel="noreferrer" className="btn btn-secondary" style={{ ...styles.pillBtn, padding: "2px 6px" }}>
+                            <button type="button" onClick={() => viewFile(pUrl, (msg) => showToast(msg, "error"))} className="btn btn-secondary" style={{ ...styles.pillBtn, padding: "2px 6px" }}>
                               <Eye size={10} />
-                            </a>
-                            <a href={pUrl} download={ph.photoName || "site-photo"} className="btn btn-secondary" style={{ ...styles.pillBtn, padding: "2px 6px" }}>
+                            </button>
+                            <button type="button" onClick={() => downloadFile(pUrl, ph.photoName || "site-photo", (msg) => showToast(msg, "error"))} className="btn btn-secondary" style={{ ...styles.pillBtn, padding: "2px 6px" }}>
                               <Download size={10} />
-                            </a>
+                            </button>
                           </div>
                         </div>
                       );
