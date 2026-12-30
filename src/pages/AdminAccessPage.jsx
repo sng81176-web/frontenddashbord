@@ -827,6 +827,71 @@ export default function AdminAccessPage() {
         </div>
       )}
 
+      {/* ── Role Login Portals Quick-Bar ─────────────────────── */}
+      <div
+        className="card"
+        style={{
+          padding: "12px 16px",
+          marginBottom: 16,
+          background: "#FFFDF7",
+          border: "1px solid #E9E1D0",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          flexWrap: "wrap",
+          gap: 10,
+        }}
+      >
+        <span style={{ fontSize: 12.5, fontWeight: 800, color: "#8A6D1B" }}>
+          Role Login Portals:
+        </span>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          {[
+            { label: "Admin", path: "/admin/login" },
+            { label: "Designer", path: "/designer/login" },
+            { label: "Supervisor", path: "/supervisor/login" },
+            { label: "Sales", path: "/sales/login" },
+          ].map((p) => {
+            const fullUrl = `${window.location.origin}${p.path}`;
+            return (
+              <div
+                key={p.path}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6,
+                  padding: "4px 10px",
+                  borderRadius: 8,
+                  background: "#FFFFFF",
+                  border: "1px solid #E9E1D0",
+                  fontSize: 12,
+                }}
+              >
+                <a
+                  href={fullUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{ fontWeight: 700, color: "#292929", textDecoration: "none" }}
+                >
+                  {p.label} ({p.path})
+                </a>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  style={{ padding: "2px 8px", fontSize: 11, cursor: "pointer" }}
+                  onClick={() => {
+                    navigator.clipboard?.writeText(fullUrl);
+                    setSuccess(`${p.label} login link copied: ${fullUrl}`);
+                  }}
+                >
+                  Copy
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
       {/* ── KPI Grid ─────────────────────────────────────────── */}
       <div style={styles.kpiGrid}>
         <div className="card" style={{ padding: 14, borderLeft: "4px solid #A77B16", background: "#FFFDF7" }}>

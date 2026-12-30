@@ -295,6 +295,42 @@ export default function AdminLoginPage({ portalRole = null }) {
             </a>
           </div>
         </form>
+
+        <div
+          style={{
+            marginTop: 18,
+            paddingTop: 14,
+            borderTop: "1px solid #E2E8F0",
+            textAlign: "center",
+            fontSize: 12,
+            color: "#64748B",
+          }}
+        >
+          <div style={{ marginBottom: 6, fontWeight: 600 }}>Role Login Portals:</div>
+          <div style={{ display: "flex", justifyContent: "center", gap: 10, flexWrap: "wrap" }}>
+            {[
+              { label: "Super Admin / Admin", path: "/admin/login", roleKey: null },
+              { label: "Designer", path: "/designer/login", roleKey: "DESIGNER" },
+              { label: "Supervisor", path: "/supervisor/login", roleKey: "SUPERVISOR" },
+              { label: "Sales", path: "/sales/login", roleKey: "SALES" },
+            ].map((item) => {
+              const isCurrent = (portalRole || null) === item.roleKey;
+              return (
+                <a
+                  key={item.path}
+                  href={item.path}
+                  style={{
+                    color: isCurrent ? "#8A6D1B" : "#A77B16",
+                    fontWeight: isCurrent ? 800 : 600,
+                    textDecoration: isCurrent ? "underline" : "none",
+                  }}
+                >
+                  {item.label}
+                </a>
+              );
+            })}
+          </div>
+        </div>
       </div>
     </div>
   );
