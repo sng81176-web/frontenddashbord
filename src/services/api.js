@@ -60,10 +60,17 @@ api.interceptors.request.use(
           typeof sessionStorage !== "undefined"
             ? sessionStorage.getItem("ems_admin_token")
             : null;
-        token =
-          tabAdminToken ||
-          localStorage.getItem("ems_admin_token") ||
-          localStorage.getItem("ems_super_token");
+        const isSuperTab =
+          typeof sessionStorage !== "undefined" &&
+          sessionStorage.getItem("ems_super_tab") === "1";
+        const superToken = localStorage.getItem("ems_super_token");
+        if (tabAdminToken) {
+          token = tabAdminToken;
+        } else if (isSuperTab && superToken) {
+          token = superToken;
+        } else {
+          token = localStorage.getItem("ems_admin_token") || superToken;
+        }
       } else if (scope === "staff") {
         const tabStaffToken =
           typeof sessionStorage !== "undefined"

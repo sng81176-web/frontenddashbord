@@ -49,10 +49,29 @@ const readTabOrLocal = (key) => {
 const isTabSessionKey = (key) =>
   typeof sessionStorage !== 'undefined' && Boolean(sessionStorage.getItem(key));
 
+const isAdminLoginPath = (pathname = '') =>
+  pathname === '/admin/login' ||
+  pathname === '/designer/login' ||
+  pathname === '/supervisor/login' ||
+  pathname === '/sales/login';
+
 const resolvePortalSessionKeys = (pathname) => {
   const primary = getActivePortalKeys(pathname);
   if (isTabSessionKey(primary.tokenKey)) {
     return { ...primary, tabIsolated: true };
+  }
+  if (primary.scope === 'admin') {
+    if (isAdminLoginPath(pathname)) {
+      return { ...primary, tabIsolated: false };
+    }
+    const isSuperTab =
+      typeof sessionStorage !== 'undefined' &&
+      sessionStorage.getItem('ems_super_tab') === '1';
+    const superKeys = getPortalKeys('super');
+    const superToken = localStorage.getItem(superKeys.tokenKey);
+    if (isSuperTab && superToken && superToken !== 'dev-preview-token') {
+      return { ...superKeys, scope: 'admin', tabIsolated: false };
+    }
   }
   const primaryToken = localStorage.getItem(primary.tokenKey);
   if (primaryToken && primaryToken !== 'dev-preview-token') {
@@ -236,6 +255,18 @@ export function AuthProvider({ children }) {
     }
     targetStore.setItem(userKey, JSON.stringify(normalizedUser));
 
+    if (roleScope === 'super' && typeof sessionStorage !== 'undefined') {
+      sessionStorage.setItem('ems_super_tab', '1');
+      sessionStorage.removeItem('ems_admin_token');
+      sessionStorage.removeItem('ems_admin_refresh_token');
+      sessionStorage.removeItem('ems_admin_user');
+      localStorage.removeItem('ems_admin_token');
+      localStorage.removeItem('ems_admin_refresh_token');
+      localStorage.removeItem('ems_admin_user');
+    } else if (useTabSession && typeof sessionStorage !== 'undefined') {
+      sessionStorage.removeItem('ems_super_tab');
+    }
+
     if (!useTabSession) {
       // Clear stale cross-portal legacy keys so old Super Admin ems_token never leaks
       localStorage.removeItem('ems_token');
@@ -278,6 +309,9 @@ export function AuthProvider({ children }) {
       if (activeKeys.scope === 'super' || resolvedKeys.tokenKey === 'ems_super_token') {
         localStorage.removeItem('ems_token');
         localStorage.removeItem('ems_user');
+        if (typeof sessionStorage !== 'undefined') {
+          sessionStorage.removeItem('ems_super_tab');
+        }
       }
     }
 
