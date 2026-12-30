@@ -143,6 +143,21 @@ export default function AdminLoginPage({ portalRole = null }) {
         return mod?.view !== false;
       };
 
+      const routePriority = [
+        { key: "crm_leads", path: "/admin/sales-funnel" },
+        { key: "projects", path: "/admin/dip" },
+        { key: "sites", path: "/admin/sites" },
+        { key: "quotations", path: "/admin/quotations" },
+        { key: "quotation", path: "/admin/quotations" },
+        { key: "tasks", path: "/admin/tasks" },
+        { key: "employees", path: "/admin/employees" },
+        { key: "attendance", path: "/admin/attendance" },
+        { key: "offer_letters", path: "/admin/offer-letters" },
+        { key: "transactions", path: "/admin/transactions" },
+        { key: "reports", path: "/admin/reports" },
+        { key: "profile", path: "/admin/settings" },
+      ];
+
       const roleDefaults = {
         DESIGNER: "/admin/dip",
         SUPERVISOR: "/admin/sites",
@@ -158,20 +173,6 @@ export default function AdminLoginPage({ portalRole = null }) {
         return;
       }
 
-      const routePriority = [
-        { key: "crm_leads", path: "/admin/sales-funnel" },
-        { key: "projects", path: "/admin/dip" },
-        { key: "sites", path: "/admin/sites" },
-        { key: "quotations", path: "/admin/quotations" },
-        { key: "quotation", path: "/admin/quotations" },
-        { key: "tasks", path: "/admin/tasks" },
-        { key: "employees", path: "/admin/employees" },
-        { key: "attendance", path: "/admin/attendance" },
-        { key: "offer_letters", path: "/admin/offer-letters" },
-        { key: "transactions", path: "/admin/transactions" },
-        { key: "reports", path: "/admin/reports" },
-        { key: "profile", path: "/admin/settings" },
-      ];
       const firstAllowed = routePriority.find((r) => canView(r.key));
       navigate(firstAllowed ? firstAllowed.path : "/admin/dashboard");
     } catch (err) {
