@@ -198,16 +198,19 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
 
   useEffect(() => {
     setActiveStage(initialStage);
-    setNewLeadSubTab("ALL");
+    setStageSubFilter("ALL");
+    setCurrentPage(1);
   }, [initialStage]);
   const [leads, setLeads] = useState([]);
   const [stageCounts, setStageCounts] = useState({});
+  const [followUpCount, setFollowUpCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [toast, setToast] = useState({ msg: "", type: "success" });
 
   // Modals
   const [leadModal, setLeadModal] = useState({ open: false, mode: "create", id: null });
+  const [leadModalError, setLeadModalError] = useState("");
   const [leadForm, setLeadForm] = useState({
     name: "",
     phone: "",
@@ -239,7 +242,13 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
   const [employees, setEmployees] = useState([]);
   const [assignedToFilter, setAssignedToFilter] = useState("");
   const [assignModal, setAssignModal] = useState({ open: false, lead: null, assignedToId: "", loading: false });
-  const [newLeadSubTab, setNewLeadSubTab] = useState("ALL");
+  const [stageSubFilter, setStageSubFilter] = useState("ALL");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(15);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [activeStage, search, assignedToFilter, stageSubFilter, pageSize]);
 
   const showToast = (msg, type = "success") => {
     setToast({ msg, type });
@@ -249,19 +258,24 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
   const fetchFunnelLeads = useCallback(async () => {
     setLoading(true);
     try {
+      const baseQuery =
+        stageSubFilter === "FOLLOW_UP_SCHEDULED"
+          ? `followUpOnly=true`
+          : `stage=${encodeURIComponent(activeStage)}`;
       const res = await api.get(
-        `/sales-funnel/leads?stage=${encodeURIComponent(activeStage)}&search=${encodeURIComponent(search.trim())}${
+        `/sales-funnel/leads?${baseQuery}&search=${encodeURIComponent(search.trim())}${
           assignedToFilter ? `&assignedToId=${encodeURIComponent(assignedToFilter)}` : ""
         }`
       );
       setLeads(res.data?.leads || res.data?.data || []);
       setStageCounts(res.data?.stageCounts || {});
+      setFollowUpCount(res.data?.followUpCount ?? 0);
     } catch (err) {
       showToast(err.response?.data?.message || "Failed to load sales funnel leads.", "error");
     } finally {
       setLoading(false);
     }
-  }, [activeStage, search, assignedToFilter]);
+  }, [activeStage, stageSubFilter, search, assignedToFilter]);
 
   useEffect(() => {
     fetchFunnelLeads();
@@ -277,6 +291,7 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
   }, []);
 
   const openCreateModal = () => {
+    setLeadModalError("");
     setLeadForm({
       name: "",
       phone: "",
@@ -318,6 +333,7 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
       leadSubStatus: lead.leadSubStatus || "Active",
     });
     setCitySearch("");
+    setLeadModalError("");
     setLeadModal({ open: true, mode: "edit", id: lead.id || lead._id });
   };
 
@@ -335,8 +351,11 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
 
   const handleSaveLead = async (e) => {
     e.preventDefault();
+    setLeadModalError("");
     if (!leadForm.city || !leadForm.city.trim()) {
-      showToast("Please select or enter a City.", "error");
+      const msg = "Please select or enter a City.";
+      setLeadModalError(msg);
+      showToast(msg, "error");
       return;
     }
     try {
@@ -362,10 +381,13 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
         }
         showToast("New lead added to Sales Funnel.");
       }
+      setLeadModalError("");
       setLeadModal({ open: false, mode: "create", id: null });
       fetchFunnelLeads();
     } catch (err) {
-      showToast(err.response?.data?.message || "Failed to save lead.", "error");
+      const msg = err.response?.data?.message || "Failed to save lead.";
+      setLeadModalError(msg);
+      showToast(msg, "error");
     }
   };
 
@@ -592,6 +614,7 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
               type="button"
               onClick={() => {
                 setActiveStage(st.key);
+                setStageSubFilter("ALL");
                 navigate(`/admin/sales-funnel/${st.slug}`);
               }}
               style={{
@@ -624,10 +647,17 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
 
       {/* Search & Stage Header */}
       {(() => {
-        const scheduledLeadsCount = activeStage === "NEW" ? leads.filter((l) => Boolean(l.nextFollowUpAt)).length : 0;
+        const scheduledLeadsCount = followUpCount || leads.filter((l) => Boolean(l.nextFollowUpAt)).length;
         const q = search.trim().toLowerCase();
         const displayedLeads = leads.filter((l) => {
-          if (activeStage === "NEW" && newLeadSubTab === "FOLLOW_UP_SCHEDULED" && !l.nextFollowUpAt) {
+          if (stageSubFilter === "FOLLOW_UP_SCHEDULED" && !l.nextFollowUpAt) {
+            return false;
+          }
+          if (
+            stageSubFilter !== "ALL" &&
+            stageSubFilter !== "FOLLOW_UP_SCHEDULED" &&
+            (l.leadSubStatus || "Active") !== stageSubFilter
+          ) {
             return false;
           }
           if (!q) return true;
@@ -653,65 +683,70 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
             .toLowerCase();
           return haystack.includes(q);
         });
+        const totalPages = Math.max(1, Math.ceil(displayedLeads.length / pageSize));
+        const safePage = Math.min(currentPage, totalPages);
+        const startIdx = (safePage - 1) * pageSize;
+        const paginatedLeads = displayedLeads.slice(startIdx, startIdx + pageSize);
 
         return (
           <>
             <div style={styles.controlsBar}>
               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                 <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: colors.textPrimary }}>
-                  {activeStageMeta.label} ({displayedLeads.length})
+                  {stageSubFilter === "FOLLOW_UP_SCHEDULED"
+                    ? "Follow Up Scheduled Leads"
+                    : activeStageMeta.label}{" "}
+                  ({displayedLeads.length})
                 </h3>
-                {activeStage === "NEW" && (
-                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                    <button
-                      type="button"
-                      onClick={() => setNewLeadSubTab("ALL")}
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: 6,
-                        padding: "7px 14px",
-                        borderRadius: 999,
-                        fontSize: 12.5,
-                        fontWeight: 700,
-                        cursor: "pointer",
-                        border: newLeadSubTab === "ALL" ? "1px solid #A77B16" : `1px solid ${colors.border}`,
-                        background:
-                          newLeadSubTab === "ALL"
-                            ? "linear-gradient(135deg, #C49A32 0%, #A77B16 100%)"
-                            : "#FFFDF7",
-                        color: newLeadSubTab === "ALL" ? "#FFFFFF" : colors.textPrimary,
-                      }}
-                    >
-                      <Users size={13} /> All New Leads ({leads.length})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setNewLeadSubTab("FOLLOW_UP_SCHEDULED")}
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: 6,
-                        padding: "7px 14px",
-                        borderRadius: 999,
-                        fontSize: 12.5,
-                        fontWeight: 700,
-                        cursor: "pointer",
-                        border:
-                          newLeadSubTab === "FOLLOW_UP_SCHEDULED"
-                            ? "1px solid #A77B16"
-                            : `1px solid ${colors.border}`,
-                        background:
-                          newLeadSubTab === "FOLLOW_UP_SCHEDULED"
-                            ? "linear-gradient(135deg, #C49A32 0%, #A77B16 100%)"
-                            : "#FFFDF7",
-                        color: newLeadSubTab === "FOLLOW_UP_SCHEDULED" ? "#FFFFFF" : colors.textPrimary,
-                      }}
-                    >
-                      <Calendar size={13} /> Follow Up Scheduled Leads ({scheduledLeadsCount})
-                    </button>
-                  </div>
-                )}
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <button
+                    type="button"
+                    onClick={() => setStageSubFilter("ALL")}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 6,
+                      padding: "6px 12px",
+                      borderRadius: 999,
+                      fontSize: 12,
+                      fontWeight: 700,
+                      cursor: "pointer",
+                      border: stageSubFilter === "ALL" ? "1px solid #A77B16" : `1px solid ${colors.border}`,
+                      background:
+                        stageSubFilter === "ALL"
+                          ? "linear-gradient(135deg, #C49A32 0%, #A77B16 100%)"
+                          : "#FFFDF7",
+                      color: stageSubFilter === "ALL" ? "#FFFFFF" : colors.textPrimary,
+                    }}
+                  >
+                    <Users size={12} /> All ({leads.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStageSubFilter("FOLLOW_UP_SCHEDULED")}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 6,
+                      padding: "6px 12px",
+                      borderRadius: 999,
+                      fontSize: 12,
+                      fontWeight: 700,
+                      cursor: "pointer",
+                      border:
+                        stageSubFilter === "FOLLOW_UP_SCHEDULED"
+                          ? "1px solid #A77B16"
+                          : `1px solid ${colors.border}`,
+                      background:
+                        stageSubFilter === "FOLLOW_UP_SCHEDULED"
+                          ? "linear-gradient(135deg, #C49A32 0%, #A77B16 100%)"
+                          : "#FFFDF7",
+                      color: stageSubFilter === "FOLLOW_UP_SCHEDULED" ? "#FFFFFF" : colors.textPrimary,
+                    }}
+                  >
+                    <Calendar size={12} /> Follow Up Scheduled Leads ({scheduledLeadsCount})
+                  </button>
+                </div>
               </div>
               <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
                 {isAdminViewer && (
@@ -754,9 +789,11 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
                 <p style={{ color: colors.textMuted, padding: 20 }}>Loading {activeStageMeta.label}...</p>
               ) : displayedLeads.length === 0 ? (
                 <p style={{ color: colors.textMuted, textAlign: "center", padding: 28 }}>
-                  {activeStage === "NEW" && newLeadSubTab === "FOLLOW_UP_SCHEDULED"
-                    ? "No New Leads have a Next Follow Up Date scheduled yet."
-                    : <>No leads currently in <strong>{activeStageMeta.label}</strong>.</>}
+                  {stageSubFilter === "FOLLOW_UP_SCHEDULED"
+                    ? <>No leads in <strong>{activeStageMeta.label}</strong> have a Next Follow Up Date scheduled yet.</>
+                    : stageSubFilter !== "ALL"
+                      ? <>No leads with status <strong>{stageSubFilter}</strong> in <strong>{activeStageMeta.label}</strong>.</>
+                      : <>No leads currently in <strong>{activeStageMeta.label}</strong>.</>}
                 </p>
               ) : (
                 <div style={{ overflowX: "auto" }}>
@@ -805,7 +842,7 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
                       </tr>
                     </thead>
                     <tbody>
-                      {displayedLeads.map((l) => {
+                      {paginatedLeads.map((l) => {
                   const lid = l.id || l._id;
                   const fpUrl = resolveFileUrl(l.floorPlanUrl);
                   const presUrl = resolveFileUrl(l.presentationUrl);
@@ -816,6 +853,11 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
                       <td style={styles.td}>
                         <div style={{ fontWeight: 700, color: "#8A6D1B" }}>{l.leadNumber || lid.slice(0, 8)}</div>
                         <div style={{ fontWeight: 600 }}>{l.name}</div>
+                        {stageSubFilter === "FOLLOW_UP_SCHEDULED" && (
+                          <div style={{ fontSize: 11, color: "#A77B16", fontWeight: 700, marginTop: 2 }}>
+                            Stage: {STAGES.find((s) => s.key === l.status)?.label || l.status}
+                          </div>
+                        )}
                         {l.assignedToName && (
                           <div style={{ fontSize: 11, color: "#6D5410", fontWeight: 600, marginTop: 2 }}>
                             Assigned: {l.assignedToName}{l.assignedToRole ? ` (${l.assignedToRole})` : ""}
@@ -1064,20 +1106,20 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
                             <Eye size={13} />
                           </button>
                           {activeStage !== "WON" && activeStage !== "LOST" && (
-                            <>
-                              <button type="button" className="btn btn-secondary" style={styles.smBtn} onClick={() => openEditModal(l)} title="Edit">
-                                <Edit3 size={13} />
-                              </button>
-                              <button
-                                type="button"
-                                className="btn btn-secondary"
-                                style={{ ...styles.smBtn, color: "#DC2626" }}
-                                onClick={() => setDeleteModal({ open: true, lead: l, loading: false })}
-                                title="Delete"
-                              >
-                                <Trash2 size={13} />
-                              </button>
-                            </>
+                            <button type="button" className="btn btn-secondary" style={styles.smBtn} onClick={() => openEditModal(l)} title="Edit">
+                              <Edit3 size={13} />
+                            </button>
+                          )}
+                          {(activeStage !== "LOST" || activeStage === "WON") && (
+                            <button
+                              type="button"
+                              className="btn btn-secondary"
+                              style={{ ...styles.smBtn, color: "#DC2626" }}
+                              onClick={() => setDeleteModal({ open: true, lead: l, loading: false })}
+                              title="Delete"
+                            >
+                              <Trash2 size={13} />
+                            </button>
                           )}
 
                           {/* Stage-Specific Manual & Automation Buttons */}
@@ -1380,6 +1422,59 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
             </table>
           </div>
         )}
+        {!loading && displayedLeads.length > 0 && (
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: 12,
+              padding: "12px 16px",
+              borderTop: `1px solid ${colors.border}`,
+              background: "#FFFDF7",
+            }}
+          >
+            <div style={{ fontSize: 12.5, color: colors.textMuted, fontWeight: 600 }}>
+              Showing <strong>{startIdx + 1}</strong>–<strong>{Math.min(startIdx + pageSize, displayedLeads.length)}</strong> of{" "}
+              <strong>{displayedLeads.length}</strong> leads
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <select
+                value={pageSize}
+                onChange={(e) => setPageSize(Number(e.target.value))}
+                style={{ ...styles.input, width: "auto", padding: "5px 10px", fontSize: 12, marginBottom: 0 }}
+                aria-label="Rows per page"
+              >
+                <option value={10}>10 / page</option>
+                <option value={15}>15 / page</option>
+                <option value={25}>25 / page</option>
+                <option value={50}>50 / page</option>
+              </select>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                style={styles.smBtn}
+                disabled={safePage <= 1}
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              >
+                Previous
+              </button>
+              <span style={{ fontSize: 12.5, fontWeight: 700, color: colors.textPrimary, padding: "0 4px" }}>
+                Page {safePage} of {totalPages}
+              </span>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                style={styles.smBtn}
+                disabled={safePage >= totalPages}
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
       </div>
           </>
         );
@@ -1390,6 +1485,22 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
         <div style={styles.modalBackdrop}>
           <form onSubmit={handleSaveLead} style={{ ...styles.modalCard, maxWidth: 620, maxHeight: "90vh", overflowY: "auto" }}>
             <h3 style={styles.modalTitle}>{leadModal.mode === "edit" ? "Edit Lead" : "Add New Lead"}</h3>
+            {leadModalError && (
+              <div
+                style={{
+                  padding: "10px 12px",
+                  borderRadius: 10,
+                  background: "#FEF2F2",
+                  border: "1px solid #FECACA",
+                  color: "#B91C1C",
+                  fontSize: 12.5,
+                  fontWeight: 600,
+                  marginBottom: 12,
+                }}
+              >
+                {leadModalError}
+              </div>
+            )}
             <div style={styles.grid2}>
               <input
                 type="text"

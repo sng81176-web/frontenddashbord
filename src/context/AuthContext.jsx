@@ -218,25 +218,29 @@ export function AuthProvider({ children }) {
       sessionStorage.setItem('dev_logged_out', '1');
     }
     const currentPath = typeof window !== 'undefined' ? window.location.pathname : '';
-    const { scope, tokenKey, refreshKey, userKey, loginPath } = getActivePortalKeys(currentPath);
+    const activeKeys = getActivePortalKeys(currentPath);
+    const resolvedKeys = resolvePortalSessionKeys(currentPath);
 
-    const rt = localStorage.getItem(refreshKey);
+    const rt = localStorage.getItem(resolvedKeys.refreshKey) || localStorage.getItem(activeKeys.refreshKey);
     if (rt) {
       api.post('/auth/logout', { refreshToken: rt }).catch(() => {});
     }
 
-    localStorage.removeItem(tokenKey);
-    localStorage.removeItem(refreshKey);
-    localStorage.removeItem(userKey);
+    localStorage.removeItem(activeKeys.tokenKey);
+    localStorage.removeItem(activeKeys.refreshKey);
+    localStorage.removeItem(activeKeys.userKey);
+    localStorage.removeItem(resolvedKeys.tokenKey);
+    localStorage.removeItem(resolvedKeys.refreshKey);
+    localStorage.removeItem(resolvedKeys.userKey);
 
-    if (scope === 'super') {
+    if (activeKeys.scope === 'super' || resolvedKeys.tokenKey === 'ems_super_token') {
       localStorage.removeItem('ems_token');
       localStorage.removeItem('ems_user');
     }
 
     setToken(null);
     setUser(null);
-    window.location.href = redirectPath || loginPath;
+    window.location.href = redirectPath || activeKeys.loginPath;
   };
 
   const resendVerification = async () => {

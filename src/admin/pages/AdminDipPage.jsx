@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Search,
   Clock,
@@ -122,6 +123,7 @@ const FILTER_TABS = [
 ];
 
 export default function AdminDipPage() {
+  const navigate = useNavigate();
   const [board, setBoard] = useState({ summary: {}, stages: [] });
   const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -223,6 +225,23 @@ export default function AdminDipPage() {
       fetchBoard();
     } catch (err) {
       showToast(err.response?.data?.message || "Failed to update stage.", "error");
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleOrderRaisedAndMove = async (projectId, projectTitle = "") => {
+    setActionLoading(true);
+    try {
+      await api.patch(`/dip/projects/${projectId}/stage`, {
+        action: "ORDER_RAISED",
+        remarks: "Order Raised & Moved to Projects Management",
+      });
+      showToast(`${projectTitle || "Project"} — Order Raised & Moved to Projects Management.`);
+      setSelectedCard(null);
+      navigate(`/admin/sites?projectId=${encodeURIComponent(projectId)}`);
+    } catch (err) {
+      showToast(err.response?.data?.message || "Failed to move project to Projects Management.", "error");
     } finally {
       setActionLoading(false);
     }
@@ -489,9 +508,24 @@ export default function AdminDipPage() {
                             <Calendar size={12} /> Next Follow Up: {formatShortDate(card.nextFollowUpAt)}
                           </div>
                         )}
-                        <div style={{ marginTop: 8, paddingTop: 8, borderTop: "1px solid #F3EDE0", display: "flex", justifyContent: "space-between", fontSize: 11.5, color: "#8A6D1B", fontWeight: 700 }}>
+                        <div style={{ marginTop: 8, paddingTop: 8, borderTop: "1px solid #F3EDE0", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 11.5, color: "#8A6D1B", fontWeight: 700 }}>
                           <span>{card.documents?.length || 0} Document(s)</span>
-                          <span>Open Actions →</span>
+                          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                            {card.currentStageNumber === 8 && (
+                              <button
+                                type="button"
+                                className="btn btn-primary"
+                                style={{ padding: "4px 10px", fontSize: 11, fontWeight: 700 }}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleOrderRaisedAndMove(card.id, card.projectName);
+                                }}
+                              >
+                                Order Raised &amp; Move to Projects Management →
+                              </button>
+                            )}
+                            <span>Open Actions →</span>
+                          </div>
                         </div>
                       </div>
                     ))}
@@ -794,6 +828,16 @@ export default function AdminDipPage() {
               >
                 <XCircle size={13} /> Reject
               </button>
+              {selectedCard.currentStageNumber === 8 && (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => handleOrderRaisedAndMove(selectedCard.id, selectedCard.projectName)}
+                  disabled={actionLoading}
+                >
+                  Order Raised &amp; Move to Projects Management →
+                </button>
+              )}
             </div>
 
             {/* Stage Duration & History Table */}

@@ -146,7 +146,10 @@ export default function AdminProjectsManagementPage() {
         setClients(clientRes.value.data?.data || clientRes.value.data?.clients || []);
       }
       if (list.length > 0) {
-        setSelectedProjectId((prev) => prev || list[0].id);
+        const params = new URLSearchParams(window.location.search);
+        const queryProjectId = params.get("projectId");
+        const matched = queryProjectId ? list.find((p) => p.id === queryProjectId) : null;
+        setSelectedProjectId((prev) => matched?.id || prev || list[0].id);
       } else {
         setLoading(false);
       }

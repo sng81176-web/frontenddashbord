@@ -271,6 +271,26 @@ export default function AdminAppLayout({
               </NavLink>
             );
           })}
+          <button
+            type="button"
+            title={isCompactTablet ? "Logout" : undefined}
+            onClick={() => {
+              closeMobileDrawer();
+              logout("/admin/login");
+            }}
+            className={`erp-nav-link ${isCompactTablet ? "erp-nav-link-compact" : ""}`}
+            style={{
+              width: "100%",
+              border: "none",
+              background: "transparent",
+              cursor: "pointer",
+              textAlign: "left",
+              color: "#DC2626",
+            }}
+          >
+            <LogOut size={17} strokeWidth={2.1} color="#DC2626" style={{ flexShrink: 0 }} />
+            {!isCompactTablet && <span style={styles.navLabel}>Logout</span>}
+          </button>
         </nav>
 
         {/* Bottom Need Help? Support Card */}
