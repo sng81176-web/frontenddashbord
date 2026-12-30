@@ -38,25 +38,39 @@ const isUserAllowedForScope = (u, scope) => {
   return false;
 };
 
+const readTabOrLocal = (key) => {
+  if (typeof sessionStorage !== 'undefined') {
+    const s = sessionStorage.getItem(key);
+    if (s) return s;
+  }
+  return localStorage.getItem(key);
+};
+
+const isTabSessionKey = (key) =>
+  typeof sessionStorage !== 'undefined' && Boolean(sessionStorage.getItem(key));
+
 const resolvePortalSessionKeys = (pathname) => {
   const primary = getActivePortalKeys(pathname);
+  if (isTabSessionKey(primary.tokenKey)) {
+    return { ...primary, tabIsolated: true };
+  }
   const primaryToken = localStorage.getItem(primary.tokenKey);
   if (primaryToken && primaryToken !== 'dev-preview-token') {
-    return primary;
+    return { ...primary, tabIsolated: false };
   }
   if (primary.scope === 'admin') {
     const superKeys = getPortalKeys('super');
     const superToken = localStorage.getItem(superKeys.tokenKey);
     if (superToken && superToken !== 'dev-preview-token') {
-      return { ...superKeys, scope: 'admin' };
+      return { ...superKeys, scope: 'admin', tabIsolated: false };
     }
   }
-  return primary;
+  return { ...primary, tabIsolated: false };
 };
 
 const getStoredToken = (pathname) => {
-  const { scope, tokenKey, userKey } = resolvePortalSessionKeys(pathname);
-  const token = localStorage.getItem(tokenKey);
+  const { scope, tokenKey, userKey, tabIsolated } = resolvePortalSessionKeys(pathname);
+  const token = tabIsolated ? sessionStorage.getItem(tokenKey) : localStorage.getItem(tokenKey);
   if (!token || token === 'dev-preview-token') {
     if (token === 'dev-preview-token') {
       localStorage.removeItem(tokenKey);
@@ -65,7 +79,8 @@ const getStoredToken = (pathname) => {
     return null;
   }
   try {
-    const storedUser = JSON.parse(localStorage.getItem(userKey) || 'null');
+    const rawUser = tabIsolated ? sessionStorage.getItem(userKey) : localStorage.getItem(userKey);
+    const storedUser = JSON.parse(rawUser || 'null');
     if (storedUser && !isUserAllowedForScope(storedUser, scope)) {
       return null;
     }
@@ -76,10 +91,10 @@ const getStoredToken = (pathname) => {
 };
 
 const getStoredUser = (pathname) => {
-  const { scope, tokenKey, userKey } = resolvePortalSessionKeys(pathname);
-  if (localStorage.getItem(tokenKey) === 'dev-preview-token') return null;
+  const { scope, tokenKey, userKey, tabIsolated } = resolvePortalSessionKeys(pathname);
+  if (!tabIsolated && localStorage.getItem(tokenKey) === 'dev-preview-token') return null;
   try {
-    const stored = localStorage.getItem(userKey);
+    const stored = tabIsolated ? sessionStorage.getItem(userKey) : localStorage.getItem(userKey);
     if (!stored) return null;
     const parsed = JSON.parse(stored);
     return isUserAllowedForScope(parsed, scope) ? parsed : null;
@@ -131,10 +146,11 @@ export function AuthProvider({ children }) {
             role: effectiveRole,
             isAdminPanelEnabled: isSuper ? true : (effectiveRole === 'EMPLOYEE' ? false : freshUser.isAdminPanelEnabled === true),
           };
-          const { scope, userKey, tokenKey } = getActivePortalKeys(targetPath);
+          const { scope, userKey, tokenKey, tabIsolated } = resolvePortalSessionKeys(targetPath);
           if (isUserAllowedForScope(normalized, scope)) {
-            localStorage.setItem(userKey, JSON.stringify(normalized));
-            const latestToken = localStorage.getItem(tokenKey);
+            const targetStore = tabIsolated ? sessionStorage : localStorage;
+            targetStore.setItem(userKey, JSON.stringify(normalized));
+            const latestToken = targetStore.getItem(tokenKey);
             if (latestToken) setToken(latestToken);
             setUser(normalized);
           } else {
@@ -145,10 +161,11 @@ export function AuthProvider({ children }) {
       } catch (err) {
         // Clear session ONLY on 401 after refresh fails (never wipe session on 403 or network error)
         if (err.response?.status === 401) {
-          const { tokenKey, refreshKey, userKey } = getActivePortalKeys(targetPath);
-          localStorage.removeItem(tokenKey);
-          localStorage.removeItem(refreshKey);
-          localStorage.removeItem(userKey);
+          const { tokenKey, refreshKey, userKey, tabIsolated } = resolvePortalSessionKeys(targetPath);
+          const targetStore = tabIsolated ? sessionStorage : localStorage;
+          targetStore.removeItem(tokenKey);
+          targetStore.removeItem(refreshKey);
+          targetStore.removeItem(userKey);
           setToken(null);
           setUser(null);
         }
@@ -198,15 +215,32 @@ export function AuthProvider({ children }) {
     const roleScope = getPortalScopeForRole(effectiveRole, normalizedUser.isAdminPanelEnabled);
     const { tokenKey, refreshKey, userKey } = getPortalKeys(roleScope);
 
-    localStorage.setItem(tokenKey, newToken);
-    if (newRefreshToken) {
-      localStorage.setItem(refreshKey, newRefreshToken);
-    }
-    localStorage.setItem(userKey, JSON.stringify(normalizedUser));
+    // Isolate non-Super-Admin / invite-link logins in tab-scoped sessionStorage when
+    // another session (like Super Admin) already exists in this browser, so Super Admin
+    // is never logged out and the invite tab never leaks Super Admin permissions.
+    const hasInviteParam =
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).has('invite');
+    const hasOtherBrowserSession =
+      Boolean(localStorage.getItem('ems_super_token')) ||
+      Boolean(localStorage.getItem('ems_admin_token'));
+    const useTabSession =
+      roleScope !== 'super' &&
+      typeof sessionStorage !== 'undefined' &&
+      (hasInviteParam || hasOtherBrowserSession);
 
-    // Clear stale cross-portal legacy keys so old Super Admin ems_token never leaks
-    localStorage.removeItem('ems_token');
-    localStorage.removeItem('ems_user');
+    const targetStore = useTabSession ? sessionStorage : localStorage;
+    targetStore.setItem(tokenKey, newToken);
+    if (newRefreshToken) {
+      targetStore.setItem(refreshKey, newRefreshToken);
+    }
+    targetStore.setItem(userKey, JSON.stringify(normalizedUser));
+
+    if (!useTabSession) {
+      // Clear stale cross-portal legacy keys so old Super Admin ems_token never leaks
+      localStorage.removeItem('ems_token');
+      localStorage.removeItem('ems_user');
+    }
 
     setToken(newToken);
     setUser(normalizedUser);
@@ -221,21 +255,30 @@ export function AuthProvider({ children }) {
     const activeKeys = getActivePortalKeys(currentPath);
     const resolvedKeys = resolvePortalSessionKeys(currentPath);
 
-    const rt = localStorage.getItem(resolvedKeys.refreshKey) || localStorage.getItem(activeKeys.refreshKey);
+    const rt = readTabOrLocal(resolvedKeys.refreshKey) || readTabOrLocal(activeKeys.refreshKey);
     if (rt) {
       api.post('/auth/logout', { refreshToken: rt }).catch(() => {});
     }
 
-    localStorage.removeItem(activeKeys.tokenKey);
-    localStorage.removeItem(activeKeys.refreshKey);
-    localStorage.removeItem(activeKeys.userKey);
-    localStorage.removeItem(resolvedKeys.tokenKey);
-    localStorage.removeItem(resolvedKeys.refreshKey);
-    localStorage.removeItem(resolvedKeys.userKey);
+    if (resolvedKeys.tabIsolated) {
+      sessionStorage.removeItem(activeKeys.tokenKey);
+      sessionStorage.removeItem(activeKeys.refreshKey);
+      sessionStorage.removeItem(activeKeys.userKey);
+      sessionStorage.removeItem(resolvedKeys.tokenKey);
+      sessionStorage.removeItem(resolvedKeys.refreshKey);
+      sessionStorage.removeItem(resolvedKeys.userKey);
+    } else {
+      localStorage.removeItem(activeKeys.tokenKey);
+      localStorage.removeItem(activeKeys.refreshKey);
+      localStorage.removeItem(activeKeys.userKey);
+      localStorage.removeItem(resolvedKeys.tokenKey);
+      localStorage.removeItem(resolvedKeys.refreshKey);
+      localStorage.removeItem(resolvedKeys.userKey);
 
-    if (activeKeys.scope === 'super' || resolvedKeys.tokenKey === 'ems_super_token') {
-      localStorage.removeItem('ems_token');
-      localStorage.removeItem('ems_user');
+      if (activeKeys.scope === 'super' || resolvedKeys.tokenKey === 'ems_super_token') {
+        localStorage.removeItem('ems_token');
+        localStorage.removeItem('ems_user');
+      }
     }
 
     setToken(null);
@@ -260,8 +303,9 @@ export function AuthProvider({ children }) {
           freshUser.email?.toLowerCase() === 'alterakitcheninteriorr@gmail.com';
         const effectiveRole = isSuperEmail ? 'SUPER_ADMIN' : (freshUser.role || 'EMPLOYEE');
         const normalized = { ...freshUser, role: effectiveRole };
-        const { userKey } = getActivePortalKeys(targetPath);
-        localStorage.setItem(userKey, JSON.stringify(normalized));
+        const { userKey, tabIsolated } = resolvePortalSessionKeys(targetPath);
+        const targetStore = tabIsolated ? sessionStorage : localStorage;
+        targetStore.setItem(userKey, JSON.stringify(normalized));
         setUser(normalized);
         return normalized;
       }

@@ -8,7 +8,11 @@ export const SOCKET_URL = import.meta.env.VITE_API_URL
   : "http://localhost:5001";
 
 export const isAdminPortalPath = (pathname = "") =>
-  pathname === "/admin" || pathname.startsWith("/admin/");
+  pathname === "/admin" ||
+  pathname.startsWith("/admin/") ||
+  pathname === "/designer/login" ||
+  pathname === "/supervisor/login" ||
+  pathname === "/sales/login";
 
 export const isStaffPortalPath = (pathname = "") =>
   pathname === "/staff-portal" ||
@@ -52,11 +56,20 @@ api.interceptors.request.use(
       const scope = getPortalScopeFromPath(pathname);
       let token = null;
       if (scope === "admin") {
+        const tabAdminToken =
+          typeof sessionStorage !== "undefined"
+            ? sessionStorage.getItem("ems_admin_token")
+            : null;
         token =
+          tabAdminToken ||
           localStorage.getItem("ems_admin_token") ||
           localStorage.getItem("ems_super_token");
       } else if (scope === "staff") {
-        token = localStorage.getItem("ems_staff_token");
+        const tabStaffToken =
+          typeof sessionStorage !== "undefined"
+            ? sessionStorage.getItem("ems_staff_token")
+            : null;
+        token = tabStaffToken || localStorage.getItem("ems_staff_token");
       } else {
         token = localStorage.getItem("ems_super_token");
       }
@@ -123,7 +136,14 @@ export function getPortalKeys(portalOrBool) {
 
 async function performWebTokenRefresh(scope) {
   let keys = getPortalKeys(scope);
-  if (keys.scope === "admin" && !localStorage.getItem(keys.refreshKey)) {
+  const getItem = (k) =>
+    (typeof sessionStorage !== "undefined" ? sessionStorage.getItem(k) : null) ||
+    localStorage.getItem(k);
+  const hasTabSession =
+    typeof sessionStorage !== "undefined" &&
+    Boolean(sessionStorage.getItem(keys.tokenKey) || sessionStorage.getItem(keys.refreshKey));
+
+  if (keys.scope === "admin" && !getItem(keys.refreshKey)) {
     const superKeys = getPortalKeys("super");
     if (localStorage.getItem(superKeys.refreshKey)) {
       keys = superKeys;
@@ -135,7 +155,7 @@ async function performWebTokenRefresh(scope) {
 
   portalRefreshPromises[keys.scope] = (async () => {
     try {
-      const refreshToken = localStorage.getItem(keys.refreshKey);
+      const refreshToken = getItem(keys.refreshKey);
       if (!refreshToken) return null;
 
       const res = await axios.post(
@@ -150,9 +170,10 @@ async function performWebTokenRefresh(scope) {
       const newToken = res.data?.token;
       const newRefreshToken = res.data?.refreshToken;
       if (newToken) {
-        localStorage.setItem(keys.tokenKey, newToken);
+        const targetStore = hasTabSession ? sessionStorage : localStorage;
+        targetStore.setItem(keys.tokenKey, newToken);
         if (newRefreshToken) {
-          localStorage.setItem(keys.refreshKey, newRefreshToken);
+          targetStore.setItem(keys.refreshKey, newRefreshToken);
         }
         return newToken;
       }
@@ -214,12 +235,21 @@ api.interceptors.response.use(
 
         // Refresh failed or missing -> expire only the active portal session
         const keys = getPortalKeys(scope);
-        localStorage.removeItem(keys.tokenKey);
-        localStorage.removeItem(keys.refreshKey);
-        localStorage.removeItem(keys.userKey);
-        if (keys.scope === "super") {
-          localStorage.removeItem("ems_token");
-          localStorage.removeItem("ems_user");
+        const hasTabSession =
+          typeof sessionStorage !== "undefined" &&
+          Boolean(sessionStorage.getItem(keys.tokenKey));
+        if (hasTabSession) {
+          sessionStorage.removeItem(keys.tokenKey);
+          sessionStorage.removeItem(keys.refreshKey);
+          sessionStorage.removeItem(keys.userKey);
+        } else {
+          localStorage.removeItem(keys.tokenKey);
+          localStorage.removeItem(keys.refreshKey);
+          localStorage.removeItem(keys.userKey);
+          if (keys.scope === "super") {
+            localStorage.removeItem("ems_token");
+            localStorage.removeItem("ems_user");
+          }
         }
 
         if (typeof window !== "undefined") {
