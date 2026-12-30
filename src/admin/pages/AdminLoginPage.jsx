@@ -36,12 +36,34 @@ function EyeIcon({ visible }) {
   );
 }
 
-export default function AdminLoginPage() {
+const PORTAL_META = {
+  DESIGNER: {
+    title: "Designer Portal",
+    subtitle: "Sign in with your Designer credentials to access DIP & design workflows",
+    label: "Designer Email / Phone / ID",
+    defaultRoute: "/admin/dip",
+  },
+  SUPERVISOR: {
+    title: "Supervisor Portal",
+    subtitle: "Sign in with your Supervisor credentials to manage projects & sites",
+    label: "Supervisor Email / Phone / ID",
+    defaultRoute: "/admin/sites",
+  },
+  SALES: {
+    title: "Sales Portal",
+    subtitle: "Sign in with your Sales credentials to manage Sales Funnel & leads",
+    label: "Sales Email / Phone / ID",
+    defaultRoute: "/admin/sales-funnel",
+  },
+};
+
+export default function AdminLoginPage({ portalRole = null }) {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const meta = portalRole ? PORTAL_META[portalRole] : null;
 
-  const [email, setEmail] = useState(import.meta.env.DEV ? "admin@aruhomesolutions.com" : "");
-  const [password, setPassword] = useState(import.meta.env.DEV ? "Admin@123" : "");
+  const [email, setEmail] = useState(import.meta.env.DEV && !portalRole ? "admin@aruhomesolutions.com" : "");
+  const [password, setPassword] = useState(import.meta.env.DEV && !portalRole ? "Admin@123" : "");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -69,12 +91,18 @@ export default function AdminLoginPage() {
     setLoading(true);
 
     try {
-      const user = await login(email, password);
+      const user = await login(email, password, "/admin/login");
       const role = (user?.role || "").toUpperCase();
 
       // Admin login validation
       if (role === "EMPLOYEE") {
-        setError("Employee accounts are not permitted in the Admin Portal.");
+        setError("Employee accounts are not permitted in this portal.");
+        setLoading(false);
+        return;
+      }
+
+      if (portalRole && role !== "SUPER_ADMIN" && role !== portalRole) {
+        setError(`This login portal is restricted to ${portalRole} accounts.`);
         setLoading(false);
         return;
       }
@@ -114,6 +142,16 @@ export default function AdminLoginPage() {
         if (typeof mod === "boolean") return mod;
         return mod?.view !== false;
       };
+
+      const roleDefaults = {
+        DESIGNER: "/admin/dip",
+        SUPERVISOR: "/admin/sites",
+        SALES: "/admin/sales-funnel",
+      };
+      if (roleDefaults[role] && routePriority.find((r) => r.path === roleDefaults[role] && canView(r.key))) {
+        navigate(roleDefaults[role]);
+        return;
+      }
 
       if (canView("dashboard")) {
         navigate("/admin/dashboard");
@@ -173,9 +211,9 @@ export default function AdminLoginPage() {
           <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: "0.08em", color: "#A77B16", textTransform: "uppercase", marginBottom: 4 }}>
             ARU Home Solutions
           </div>
-          <h1 style={styles.title}>Super Admin Portal</h1>
+          <h1 style={styles.title}>{meta ? meta.title : "Super Admin Portal"}</h1>
           <p style={styles.subtitle}>
-            Sign in with your Super Admin credentials to access management controls
+            {meta ? meta.subtitle : "Sign in with your Super Admin credentials to access management controls"}
           </p>
         </div>
 
@@ -187,7 +225,7 @@ export default function AdminLoginPage() {
 
         <form onSubmit={handleSubmit} style={styles.form}>
           <div style={styles.field}>
-            <label style={styles.label}>Super Admin Email / Phone / ID</label>
+            <label style={styles.label}>{meta ? meta.label : "Super Admin Email / Phone / ID"}</label>
             <input
               type="text"
               placeholder="e.g. admin@aruhomesolutions.com"

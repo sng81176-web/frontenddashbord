@@ -540,6 +540,9 @@ export default function App() {
               {/* 2. ADMIN PANEL ROUTES (/admin/*)                                  */}
               {/* ───────────────────────────────────────────────────────────────── */}
               <Route path="/admin/login" element={<AdminLoginPage />} />
+              <Route path="/designer/login" element={<AdminLoginPage portalRole="DESIGNER" />} />
+              <Route path="/supervisor/login" element={<AdminLoginPage portalRole="SUPERVISOR" />} />
+              <Route path="/sales/login" element={<AdminLoginPage portalRole="SALES" />} />
               <Route
                 path="/admin"
                 element={<Navigate to="/admin/dashboard" replace />}

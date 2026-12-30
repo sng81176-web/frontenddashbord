@@ -56,6 +56,18 @@ const GRANULAR_MODULES = [
   { key: "profile", label: "Settings", actions: ["view", "edit"] },
 ];
 
+const getRoleLoginPath = (role = "") => {
+  const r = String(role || "").toUpperCase();
+  if (r === "SUPER_ADMIN") return "/super-admin/login";
+  if (r === "DESIGNER") return "/designer/login";
+  if (r === "SUPERVISOR") return "/supervisor/login";
+  if (r === "SALES") return "/sales/login";
+  return "/admin/login";
+};
+
+const generateStrongPassword = () =>
+  `Aru#${Math.random().toString(36).slice(-6).toUpperCase()}9!`;
+
 const getDefaultFullPermissions = () => {
   const p = {};
   GRANULAR_MODULES.forEach((mod) => {
@@ -90,13 +102,17 @@ export default function AdminAccessPage() {
   const [success, setSuccess] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [adminLink, setAdminLink] = useState("");
+  const [createdCredentials, setCreatedCredentials] = useState(null);
 
   // Modals state
   const [showAddAdminModal, setShowAddAdminModal] = useState(false);
+  const [viewUser, setViewUser] = useState(null);
   const [editingUser, setEditingUser] = useState(null);
   const [resetPassUser, setResetPassUser] = useState(null);
   const [deleteConfirmUser, setDeleteConfirmUser] = useState(null);
   const [activeFilter, setActiveFilter] = useState("ALL");
+  const [roleFilter, setRoleFilter] = useState("ALL");
+  const [statusFilter, setStatusFilter] = useState("ALL");
   const [newPassword, setNewPassword] = useState("");
   const [modalError, setModalError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -168,30 +184,102 @@ export default function AdminAccessPage() {
             This page is restricted to Administrator accounts.
           </p>
         </div>
-      </AdminAppLayout>
+        {/* ── MODAL: VIEW USER DETAILS ─────────────────────────── */}
+      {viewUser && (
+        <div style={styles.modalBackdrop}>
+          <div style={{ ...styles.modalCard, maxWidth: 560 }}>
+            <div style={styles.modalHeader}>
+              <h3 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>
+                User Details — {viewUser.name || viewUser.fullName}
+              </h3>
+              <button
+                type="button"
+                style={{ background: "none", border: "none", fontSize: 18, cursor: "pointer", color: "#64748b" }}
+                onClick={() => setViewUser(null)}
+              >
+                ✕
+              </button>
+            </div>
+            <div style={{ ...styles.modalBody, fontSize: 13, lineHeight: 1.8 }}>
+              <div><strong>Full Name:</strong> {viewUser.name || viewUser.fullName}</div>
+              <div><strong>Email:</strong> {viewUser.email || "—"}</div>
+              <div><strong>Mobile:</strong> {viewUser.phone || "—"}</div>
+              <div><strong>Role:</strong> {viewUser.role || "EMPLOYEE"}</div>
+              <div><strong>Account Status:</strong> {viewUser.status || "ACTIVE"}</div>
+              <div>
+                <strong>Login Portal URL:</strong>{" "}
+                {viewUser.email
+                  ? `${window.location.origin}${getRoleLoginPath(viewUser.role)}?invite=${btoa(viewUser.email)}`
+                  : `${window.location.origin}${getRoleLoginPath(viewUser.role)}`}
+              </div>
+              <div style={{ marginTop: 10 }}>
+                <strong>Assigned Module Permissions:</strong>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 }}>
+                  {GRANULAR_MODULES.filter((m) => {
+                    const p = viewUser.permissions?.[m.key];
+                    return typeof p === "boolean" ? p : p?.view === true;
+                  }).map((m) => (
+                    <span
+                      key={m.key}
+                      style={{
+                        padding: "3px 8px",
+                        borderRadius: 6,
+                        background: "#FFFDF7",
+                        border: "1px solid #E9E1D0",
+                        fontSize: 11.5,
+                        fontWeight: 700,
+                        color: "#8A6D1B",
+                      }}
+                    >
+                      {m.label}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div style={styles.modalFooter}>
+              <button type="button" className="btn btn-secondary" onClick={() => setViewUser(null)}>
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </AdminAppLayout>
     );
   }
 
   const handleCreateAdmin = async (e) => {
     e.preventDefault();
-    if (
-      !adminForm.name.trim() ||
-      !adminForm.email.trim() ||
-      !adminForm.password.trim()
-    ) {
-      setModalError("Name, email, and password are required.");
+    if (!adminForm.name.trim() || !adminForm.email.trim()) {
+      setModalError("Name and email are required.");
       return;
     }
 
+    const finalPassword = adminForm.password.trim() || generateStrongPassword();
     setModalError("");
     setError("");
     setSuccess("");
     setSubmitting(true);
     try {
-      await api.post("/employees", adminForm);
-      setSuccess(`Account for ${adminForm.name} created successfully!`);
+      const res = await api.post("/employees", { ...adminForm, password: finalPassword });
+      const creds = res.data?.credentials || {
+        email: adminForm.email.trim(),
+        password: finalPassword,
+        role: adminForm.role,
+      };
+      const loginPath = getRoleLoginPath(creds.role || adminForm.role);
+      const url = `${window.location.origin}${loginPath}?invite=${btoa(creds.email)}`;
+
+      setSuccess(`Account for ${adminForm.name} (${creds.role}) created successfully!`);
+      setCreatedCredentials({
+        name: adminForm.name.trim(),
+        email: creds.email,
+        password: creds.password,
+        role: creds.role,
+        loginUrl: url,
+      });
       if (adminForm.isAdminPanelEnabled) {
-        const url = `${window.location.origin}/admin/login?invite=${btoa(adminForm.email)}`;
         setAdminLink(url);
       } else {
         setAdminLink("");
@@ -376,6 +464,13 @@ export default function AdminAccessPage() {
       return false;
     }
 
+    if (roleFilter !== "ALL" && r !== roleFilter) {
+      return false;
+    }
+    if (statusFilter !== "ALL" && String(u.status || "ACTIVE").toUpperCase() !== statusFilter) {
+      return false;
+    }
+
     const matchesSearch =
       !searchTerm ||
       u.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -387,9 +482,19 @@ export default function AdminAccessPage() {
   const totalAdminsOnly = users.filter(
     (u) => (u.role || "").toUpperCase() === "ADMIN",
   ).length;
+  const totalDesigners = users.filter(
+    (u) => (u.role || "").toUpperCase() === "DESIGNER",
+  ).length;
+  const totalSupervisors = users.filter(
+    (u) => (u.role || "").toUpperCase() === "SUPERVISOR",
+  ).length;
   const totalSales = users.filter(
     (u) => (u.role || "").toUpperCase() === "SALES",
   ).length;
+  const totalActiveUsers = users.filter(
+    (u) => String(u.status || "ACTIVE").toUpperCase() === "ACTIVE",
+  ).length;
+  const totalInactiveUsers = users.length - totalActiveUsers;
 
   const getRoleBadge = (role) => {
     const r = (role || "").toUpperCase();
@@ -661,49 +766,98 @@ export default function AdminAccessPage() {
         </div>
       )}
 
+      {createdCredentials && (
+        <div
+          className="card"
+          style={{
+            marginBottom: 16,
+            padding: 16,
+            background: "#FFFDF7",
+            border: "1.5px solid #C49A32",
+            borderRadius: 12,
+          }}
+        >
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+            <strong style={{ fontSize: 14, color: "#8A6D1B" }}>
+              Generated Login Credentials — {createdCredentials.name} ({createdCredentials.role})
+            </strong>
+            <button
+              type="button"
+              onClick={() => setCreatedCredentials(null)}
+              style={{ border: "none", background: "none", cursor: "pointer", fontWeight: 700, color: "#64748b" }}
+            >
+              ✕
+            </button>
+          </div>
+          <div style={{ fontSize: 13, lineHeight: 1.7, color: "#1e293b" }}>
+            <div><strong>Email:</strong> {createdCredentials.email}</div>
+            <div><strong>Password:</strong> <code>{createdCredentials.password}</code></div>
+            <div>
+              <strong>Login URL:</strong>{" "}
+              <a href={createdCredentials.loginUrl} target="_blank" rel="noreferrer" style={{ color: "#A77B16", fontWeight: 700 }}>
+                {createdCredentials.loginUrl}
+              </a>
+            </div>
+          </div>
+          <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
+            <button
+              type="button"
+              className="btn btn-primary"
+              style={{ padding: "5px 12px", fontSize: 12 }}
+              onClick={() => {
+                const txt = `Role: ${createdCredentials.role}\nEmail: ${createdCredentials.email}\nPassword: ${createdCredentials.password}\nLogin URL: ${createdCredentials.loginUrl}`;
+                navigator.clipboard?.writeText(txt);
+                setSuccess("Credentials copied to clipboard!");
+              }}
+            >
+              Copy Credentials
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              style={{ padding: "5px 12px", fontSize: 12 }}
+              onClick={() => {
+                navigator.clipboard?.writeText(createdCredentials.loginUrl);
+                setSuccess("Login URL copied to clipboard!");
+              }}
+            >
+              Copy Login Link
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* ── KPI Grid ─────────────────────────────────────────── */}
       <div style={styles.kpiGrid}>
-        <div
-          className="card"
-          style={{
-            padding: 14,
-            borderLeft: "4px solid #C49A32",
-            background: "#f0f9ff",
-          }}
-        >
-          <div style={styles.kpiLabel}>System Administrators</div>
-          <div style={{ ...styles.kpiVal, color: "#0369a1" }}>
-            {totalAdminsOnly}
-          </div>
-          <div style={styles.kpiSub}>Full operational & system access</div>
+        <div className="card" style={{ padding: 14, borderLeft: "4px solid #A77B16", background: "#FFFDF7" }}>
+          <div style={styles.kpiLabel}>Total Users</div>
+          <div style={{ ...styles.kpiVal, color: "#8A6D1B" }}>{users.length}</div>
+          <div style={styles.kpiSub}>Active: {totalActiveUsers} · Inactive: {totalInactiveUsers}</div>
         </div>
-
-        <div
-          className="card"
-          style={{
-            padding: 14,
-            borderLeft: "4px solid #d97706",
-            background: "#fffbeb",
-          }}
-        >
-          <div style={styles.kpiLabel}>Sales & CRM Leads</div>
+        <div className="card" style={{ padding: 14, borderLeft: "4px solid #C49A32", background: "#f0f9ff" }}>
+          <div style={styles.kpiLabel}>Total Admins</div>
+          <div style={{ ...styles.kpiVal, color: "#0369a1" }}>{totalAdminsOnly}</div>
+          <div style={styles.kpiSub}>Admin Portal (/admin/login)</div>
+        </div>
+        <div className="card" style={{ padding: 14, borderLeft: "4px solid #7c3aed", background: "#f5f3ff" }}>
+          <div style={styles.kpiLabel}>Total Designers</div>
+          <div style={{ ...styles.kpiVal, color: "#6d28d9" }}>{totalDesigners}</div>
+          <div style={styles.kpiSub}>Designer Portal (/designer/login)</div>
+        </div>
+        <div className="card" style={{ padding: 14, borderLeft: "4px solid #0284c7", background: "#e0f2fe" }}>
+          <div style={styles.kpiLabel}>Total Supervisors</div>
+          <div style={{ ...styles.kpiVal, color: "#0369a1" }}>{totalSupervisors}</div>
+          <div style={styles.kpiSub}>Supervisor Portal (/supervisor/login)</div>
+        </div>
+        <div className="card" style={{ padding: 14, borderLeft: "4px solid #d97706", background: "#fffbeb" }}>
+          <div style={styles.kpiLabel}>Total Sales</div>
           <div style={{ ...styles.kpiVal, color: "#d97706" }}>{totalSales}</div>
-          <div style={styles.kpiSub}>Leads & client consultations</div>
+          <div style={styles.kpiSub}>Sales Portal (/sales/login)</div>
         </div>
-
-        <div
-          className="card"
-          style={{
-            padding: 14,
-            borderLeft: "4px solid #A77B16",
-            background: "#ecfdf5",
-          }}
-        >
-          <div style={styles.kpiLabel}>Total Registered Accounts</div>
-          <div style={{ ...styles.kpiVal, color: "#047857" }}>
-            {users.length}
-          </div>
-          <div style={styles.kpiSub}>System-wide active users</div>
+        <div className="card" style={{ padding: 14, borderLeft: "4px solid #16a34a", background: "#ecfdf5" }}>
+          <div style={styles.kpiLabel}>Active / Inactive</div>
+          <div style={{ ...styles.kpiVal, color: "#047857" }}>{totalActiveUsers} / {totalInactiveUsers}</div>
+          <div style={styles.kpiSub}>Account status overview</div>
         </div>
       </div>
 
@@ -806,14 +960,38 @@ export default function AdminAccessPage() {
             </div>
           </div>
 
-          <div style={{ width: 260 }}>
-            <input
-              type="text"
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            <select
               className="form-control"
-              placeholder="Search by name, email, department..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
+              style={{ width: 150 }}
+              value={roleFilter}
+              onChange={(e) => setRoleFilter(e.target.value)}
+            >
+              <option value="ALL">All Roles</option>
+              <option value="ADMIN">Admin</option>
+              <option value="DESIGNER">Designer</option>
+              <option value="SUPERVISOR">Supervisor</option>
+              <option value="SALES">Sales</option>
+            </select>
+            <select
+              className="form-control"
+              style={{ width: 140 }}
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+            >
+              <option value="ALL">All Status</option>
+              <option value="ACTIVE">Active</option>
+              <option value="INACTIVE">Inactive</option>
+            </select>
+            <div style={{ width: 240 }}>
+              <input
+                type="text"
+                className="form-control"
+                placeholder="Search by name or email..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+            </div>
           </div>
         </div>
 
@@ -989,6 +1167,19 @@ export default function AdminAccessPage() {
                               cursor: "pointer",
                               whiteSpace: "nowrap",
                             }}
+                            onClick={() => setViewUser(u)}
+                          >
+                            View
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-secondary"
+                            style={{
+                              padding: "4px 10px",
+                              fontSize: 11,
+                              cursor: "pointer",
+                              whiteSpace: "nowrap",
+                            }}
                             onClick={() => {
                               setModalError("");
                               setEditingUser({
@@ -1050,7 +1241,8 @@ export default function AdminAccessPage() {
                                 background: "#f0f9ff",
                               }}
                               onClick={() => {
-                                const url = `${window.location.origin}/admin/login?invite=${btoa(u.email)}`;
+                                const loginPath = getRoleLoginPath(u.role);
+                                const url = `${window.location.origin}${loginPath}?invite=${btoa(u.email)}`;
                                 navigator.clipboard?.writeText(url);
                                 setAdminLink(url);
                                 setSuccess(`Login access link copied for ${u.name || u.fullName || u.email}!`);
@@ -1170,17 +1362,28 @@ export default function AdminAccessPage() {
                   }}
                 >
                   <div>
-                    <label style={styles.label}>Temporary Password *</label>
-                    <input
-                      type="password"
-                      className="form-control"
-                      required
-                      placeholder="••••••••"
-                      value={adminForm.password}
-                      onChange={(e) =>
-                        setAdminForm({ ...adminForm, password: e.target.value })
-                      }
-                    />
+                    <label style={styles.label}>Password (leave blank to auto-generate)</label>
+                    <div style={{ display: "flex", gap: 6 }}>
+                      <input
+                        type="text"
+                        className="form-control"
+                        placeholder="Auto-generated if empty"
+                        value={adminForm.password}
+                        onChange={(e) =>
+                          setAdminForm({ ...adminForm, password: e.target.value })
+                        }
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        style={{ whiteSpace: "nowrap", fontSize: 11, padding: "4px 10px" }}
+                        onClick={() =>
+                          setAdminForm({ ...adminForm, password: generateStrongPassword() })
+                        }
+                      >
+                        Auto-Generate
+                      </button>
+                    </div>
                   </div>
                   <div>
                     <label style={styles.label}>Phone Number</label>
@@ -1598,6 +1801,67 @@ export default function AdminAccessPage() {
                 }
               >
                 {submitting ? "Deleting..." : "Permanently Delete User"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* ── MODAL: VIEW USER DETAILS ─────────────────────────── */}
+      {viewUser && (
+        <div style={styles.modalBackdrop}>
+          <div style={{ ...styles.modalCard, maxWidth: 560 }}>
+            <div style={styles.modalHeader}>
+              <h3 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>
+                User Details — {viewUser.name || viewUser.fullName}
+              </h3>
+              <button
+                type="button"
+                style={{ background: "none", border: "none", fontSize: 18, cursor: "pointer", color: "#64748b" }}
+                onClick={() => setViewUser(null)}
+              >
+                ✕
+              </button>
+            </div>
+            <div style={{ ...styles.modalBody, fontSize: 13, lineHeight: 1.8 }}>
+              <div><strong>Full Name:</strong> {viewUser.name || viewUser.fullName}</div>
+              <div><strong>Email:</strong> {viewUser.email || "—"}</div>
+              <div><strong>Mobile:</strong> {viewUser.phone || "—"}</div>
+              <div><strong>Role:</strong> {viewUser.role || "EMPLOYEE"}</div>
+              <div><strong>Account Status:</strong> {viewUser.status || "ACTIVE"}</div>
+              <div>
+                <strong>Login Portal URL:</strong>{" "}
+                {viewUser.email
+                  ? `${window.location.origin}${getRoleLoginPath(viewUser.role)}?invite=${btoa(viewUser.email)}`
+                  : `${window.location.origin}${getRoleLoginPath(viewUser.role)}`}
+              </div>
+              <div style={{ marginTop: 10 }}>
+                <strong>Assigned Module Permissions:</strong>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 }}>
+                  {GRANULAR_MODULES.filter((m) => {
+                    const p = viewUser.permissions?.[m.key];
+                    return typeof p === "boolean" ? p : p?.view === true;
+                  }).map((m) => (
+                    <span
+                      key={m.key}
+                      style={{
+                        padding: "3px 8px",
+                        borderRadius: 6,
+                        background: "#FFFDF7",
+                        border: "1px solid #E9E1D0",
+                        fontSize: 11.5,
+                        fontWeight: 700,
+                        color: "#8A6D1B",
+                      }}
+                    >
+                      {m.label}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div style={styles.modalFooter}>
+              <button type="button" className="btn btn-secondary" onClick={() => setViewUser(null)}>
+                Close
               </button>
             </div>
           </div>
