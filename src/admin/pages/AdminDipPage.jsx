@@ -646,7 +646,17 @@ export default function AdminDipPage() {
                           <button
                             type="button"
                             className="btn btn-primary"
-                            style={{ width: "100%", marginTop: 10, padding: "7px 12px", fontSize: 12, fontWeight: 700, justifyContent: "center" }}
+                            style={{
+                              width: "100%",
+                              marginTop: 10,
+                              padding: "8px 10px",
+                              fontSize: 11,
+                              fontWeight: 700,
+                              lineHeight: 1.3,
+                              whiteSpace: "normal",
+                              textAlign: "center",
+                              justifyContent: "center",
+                            }}
                             onClick={(e) => {
                               e.stopPropagation();
                               handleOrderRaisedAndMove(card.id, card.projectName);
