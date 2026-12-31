@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, Fragment } from "react";
+import { useState, useEffect, useCallback, useRef, Fragment } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Plus,
@@ -221,6 +221,7 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
   const { user, isSuperAdmin } = useAuth();
   const isSuper = isSuperAdmin || String(user?.role || "").toUpperCase() === "SUPER_ADMIN";
   const [activeStage, setActiveStage] = useState(initialStage);
+  const autoSelectedStageRef = useRef(false);
 
   useEffect(() => {
     setActiveStage(initialStage);
@@ -293,15 +294,31 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
           assignedToFilter ? `&assignedToId=${encodeURIComponent(assignedToFilter)}` : ""
         }`
       );
-      setLeads(res.data?.leads || res.data?.data || []);
-      setStageCounts(res.data?.stageCounts || {});
+      const fetchedLeads = res.data?.leads || res.data?.data || [];
+      const counts = res.data?.stageCounts || {};
+      setLeads(fetchedLeads);
+      setStageCounts(counts);
       setFollowUpCount(res.data?.followUpCount ?? 0);
+
+      if (
+        !isSuper &&
+        !autoSelectedStageRef.current &&
+        stageSubFilter !== "FOLLOW_UP_SCHEDULED" &&
+        !search.trim() &&
+        fetchedLeads.length === 0
+      ) {
+        autoSelectedStageRef.current = true;
+        const firstNonEmpty = STAGES.find((s) => (counts[s.key] || 0) > 0);
+        if (firstNonEmpty && firstNonEmpty.key !== activeStage) {
+          setActiveStage(firstNonEmpty.key);
+        }
+      }
     } catch (err) {
       showToast(err.response?.data?.message || "Failed to load sales funnel leads.", "error");
     } finally {
       setLoading(false);
     }
-  }, [activeStage, stageSubFilter, search, assignedToFilter]);
+  }, [activeStage, stageSubFilter, search, assignedToFilter, isSuper]);
 
   useEffect(() => {
     fetchFunnelLeads();
@@ -805,6 +822,21 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
                 </div>
               </div>
               <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+                {!isSuper && (
+                  <span
+                    style={{
+                      padding: "6px 12px",
+                      borderRadius: 999,
+                      background: "#FFFDF7",
+                      border: "1px solid #E9E1D0",
+                      fontSize: 12,
+                      fontWeight: 700,
+                      color: "#8A6D1B",
+                    }}
+                  >
+                    Assigned View: {user?.name || user?.email} ({user?.role || "TEAM"})
+                  </span>
+                )}
                 {isSuper && (
                   <select
                     value={assignedToFilter}
