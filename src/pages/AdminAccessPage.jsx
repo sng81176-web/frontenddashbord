@@ -350,15 +350,9 @@ export default function AdminAccessPage() {
     setSuccess("");
     setSubmitting(true);
     try {
-      try {
-        await api.put(`/employees/${resetPassUser._id}`, {
-          password: newPassword,
-        });
-      } catch {
-        await api.patch(`/employees/${resetPassUser._id}/reset-password`, {
-          password: newPassword,
-        });
-      }
+      await api.patch(`/employees/${resetPassUser._id}/reset-password`, {
+        password: newPassword,
+      });
       setSuccess(`Password for ${resetPassUser.name} reset successfully!`);
       setResetPassUser(null);
       setNewPassword("");
