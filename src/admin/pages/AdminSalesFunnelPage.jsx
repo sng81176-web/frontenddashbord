@@ -23,7 +23,8 @@ import {
 } from "lucide-react";
 import AdminAppLayout from "../layouts/AdminAppLayout";
 import ConfirmModal from "../../components/ConfirmModal";
-import api from "../../services/api";
+import { io } from "socket.io-client";
+import api, { SOCKET_URL } from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
 import { ERP_THEME } from "../../constants/theme";
 
@@ -218,8 +219,7 @@ async function downloadFile(url, filename = "download", onError) {
 export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
   const navigate = useNavigate();
   const { user, isSuperAdmin } = useAuth();
-  const isAdminViewer =
-    isSuperAdmin || ["SUPER_ADMIN", "ADMIN"].includes(String(user?.role || "").toUpperCase());
+  const isSuper = isSuperAdmin || String(user?.role || "").toUpperCase() === "SUPER_ADMIN";
   const [activeStage, setActiveStage] = useState(initialStage);
 
   useEffect(() => {
@@ -308,13 +308,29 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
   }, [fetchFunnelLeads]);
 
   useEffect(() => {
+    let socket;
+    try {
+      socket = io(SOCKET_URL, { autoConnect: true, transports: ["polling", "websocket"], reconnectionAttempts: 5 });
+      const handleSync = () => fetchFunnelLeads();
+      socket.on("lead_assigned", handleSync);
+      socket.on("sales_funnel_updated", handleSync);
+    } catch {
+      // ignore socket errors
+    }
+    return () => {
+      if (socket) socket.disconnect();
+    };
+  }, [fetchFunnelLeads]);
+
+  useEffect(() => {
+    if (!isSuper) return;
     api
       .get("/sales-funnel/assignees")
       .then((res) => {
         setEmployees(res.data?.assignees || res.data?.data || []);
       })
       .catch(() => {});
-  }, []);
+  }, [isSuper]);
 
   const openCreateModal = () => {
     setLeadModalError("");
@@ -789,7 +805,7 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
                 </div>
               </div>
               <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-                {isAdminViewer && (
+                {isSuper && (
                   <select
                     value={assignedToFilter}
                     onChange={(e) => setAssignedToFilter(e.target.value)}
@@ -1334,22 +1350,24 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
                             </>
                           )}
 
-                          <button
-                            type="button"
-                            className="btn btn-secondary"
-                            style={styles.smBtn}
-                            onClick={() =>
-                              setAssignModal({
-                                open: true,
-                                lead: l,
-                                assignedToId: l.assignedToId || "",
-                                loading: false,
-                              })
-                            }
-                            title={l.assignedToName ? `Assigned to ${l.assignedToName}` : "Assign Lead"}
-                          >
-                            <UserPlus size={13} /> {l.assignedToName ? `Assigned (${l.assignedToName.split(" ")[0]})` : "Assign"}
-                          </button>
+                          {isSuper && (
+                            <button
+                              type="button"
+                              className="btn btn-secondary"
+                              style={styles.smBtn}
+                              onClick={() =>
+                                setAssignModal({
+                                  open: true,
+                                  lead: l,
+                                  assignedToId: l.assignedToId || "",
+                                  loading: false,
+                                })
+                              }
+                              title={l.assignedToName ? `Assigned to ${l.assignedToName}` : "Assign Lead"}
+                            >
+                              <UserPlus size={13} /> {l.assignedToName ? `Assigned (${l.assignedToName.split(" ")[0]})` : "Assign"}
+                            </button>
+                          )}
                           {PREVIOUS_STAGE[activeStage] && (
                             <button
                               type="button"
@@ -1434,22 +1452,24 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
                                 <Upload size={13} /> Upload Floor Plan
                               </button>
                             )}
-                            <button
-                              type="button"
-                              className="btn btn-secondary"
-                              style={styles.smBtn}
-                              onClick={() =>
-                                setAssignModal({
-                                  open: true,
-                                  lead: l,
-                                  assignedToId: l.assignedToId || "",
-                                  loading: false,
-                                })
-                              }
-                              title={l.assignedToName ? `Assigned to ${l.assignedToName}` : "Assign Lead"}
-                            >
-                              <UserPlus size={13} /> {l.assignedToName ? `Assigned (${l.assignedToName.split(" ")[0]})` : "Assign"}
-                            </button>
+                            {isSuper && (
+                              <button
+                                type="button"
+                                className="btn btn-secondary"
+                                style={styles.smBtn}
+                                onClick={() =>
+                                  setAssignModal({
+                                    open: true,
+                                    lead: l,
+                                    assignedToId: l.assignedToId || "",
+                                    loading: false,
+                                  })
+                                }
+                                title={l.assignedToName ? `Assigned to ${l.assignedToName}` : "Assign Lead"}
+                              >
+                                <UserPlus size={13} /> {l.assignedToName ? `Assigned (${l.assignedToName.split(" ")[0]})` : "Assign"}
+                              </button>
+                            )}
                             {PREVIOUS_STAGE[activeStage] && (
                               <button
                                 type="button"
@@ -1875,8 +1895,8 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
         </div>
       )}
 
-      {/* Assign Lead Modal */}
-      {assignModal.open && (
+      {/* Assign Lead Modal (Super Admin Only) */}
+      {isSuper && assignModal.open && (
         <div style={styles.modalBackdrop}>
           <form onSubmit={handleAssignLead} style={styles.modalCard}>
             <h3 style={styles.modalTitle}>Assign Lead — {assignModal.lead?.name}</h3>

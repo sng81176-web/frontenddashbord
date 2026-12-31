@@ -20,7 +20,8 @@ import KpiStatCard from "../components/dashboard/KpiStatCard";
 import EmployeePerformanceCard from "../components/dashboard/EmployeePerformanceCard";
 import CompletedSitesCard from "../components/dashboard/CompletedSitesCard";
 import RecentActivityCard from "../components/dashboard/RecentActivityCard";
-import api from "../../services/api";
+import { io } from "socket.io-client";
+import api, { SOCKET_URL } from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
 import { ERP_THEME } from "../../constants/theme";
 
@@ -118,6 +119,16 @@ export default function AdminDashboardPage() {
     };
     window.addEventListener("ems_entity_changed", handleEntityUpdate);
 
+    let socket;
+    try {
+      socket = io(SOCKET_URL, { autoConnect: true, transports: ["polling", "websocket"], reconnectionAttempts: 5 });
+      socket.on("lead_assigned", handleEntityUpdate);
+      socket.on("dashboard_updated", handleEntityUpdate);
+      socket.on("sales_funnel_updated", handleEntityUpdate);
+    } catch {
+      // ignore socket init errors
+    }
+
     const interval = setInterval(() => {
       if (typeof document === "undefined" || !document.hidden) {
         fetchDashboardData(false);
@@ -127,6 +138,7 @@ export default function AdminDashboardPage() {
     return () => {
       window.removeEventListener("ems_entity_changed", handleEntityUpdate);
       clearInterval(interval);
+      if (socket) socket.disconnect();
     };
   }, [fetchDashboardData]);
 
@@ -289,7 +301,7 @@ export default function AdminDashboardPage() {
       <div style={styles.pageWrap}>
         {/* 10 KPI Cards in 2 Rows (5 columns on desktop) */}
         <div className="erp-kpi-grid" style={styles.kpiGrid}>
-          {hasPerm("crm") && (
+          {hasPerm("crm", "crm_leads") && (
             <>
               <KpiStatCard
                 Icon={Users}
@@ -341,7 +353,7 @@ export default function AdminDashboardPage() {
             </>
           )}
 
-          {hasPerm("crm") && (
+          {hasPerm("crm", "crm_leads") && (
             <KpiStatCard
               Icon={Handshake}
               title="Total Confirmed Sales"

@@ -334,7 +334,7 @@ export function AuthProvider({ children }) {
       const freshUser = meRes.data?.user || meRes.data;
       if (freshUser) {
         const isSuperEmail =
-          freshUser.email?.toLowerCase() === 'alterakitcheninteriorr@gmail.com';
+          freshUser.email?.toLowerCase() === SUPER_EMAIL;
         const effectiveRole = isSuperEmail ? 'SUPER_ADMIN' : (freshUser.role || 'EMPLOYEE');
         const normalized = { ...freshUser, role: effectiveRole };
         const { userKey, tabIsolated } = resolvePortalSessionKeys(targetPath);
@@ -419,7 +419,7 @@ export function AuthProvider({ children }) {
 
   const isSuperAdmin =
     user?.role === 'SUPER_ADMIN' ||
-    user?.email?.toLowerCase() === 'alterakitcheninteriorr@gmail.com' ||
+    user?.email?.toLowerCase() === SUPER_EMAIL ||
     user?.employeeId === 'EMP001';
 
   return (

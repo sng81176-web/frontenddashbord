@@ -112,7 +112,7 @@ export function buildQuotationHtml(q) {
     email:
       !rawCompany.email ||
       rawCompany.email.includes("EMAIL_ADDRESS") ||
-      rawCompany.email.includes("contact@alterainterior.com")
+      rawCompany.email.includes("contact@aruhomesolution.com")
         ? defaultCompany.email
         : rawCompany.email,
     gstin:

@@ -24,7 +24,7 @@ export default function ProtectedRoute({
   const isUserSuperAdmin =
     isSuperAdmin ||
     role === "SUPER_ADMIN" ||
-    user?.email?.toLowerCase() === "alterakitcheninteriorr@gmail.com" ||
+    user?.email?.toLowerCase() === "admin@aruhomesolutions.com" ||
     user?.employeeId === "EMP001";
 
   // Prevent non-SuperAdmin users from accessing Super Admin routes

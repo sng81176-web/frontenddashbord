@@ -2888,7 +2888,7 @@ function getStatusBadgeStyle(status) {
   }
 }
 
-// ── Luxury Altera Design Styles ─────────────────────────────────────────────
+// ── Luxury Aru Design Styles ─────────────────────────────────────────────
 const styles = {
   // Hero Banner
   heroBanner: {

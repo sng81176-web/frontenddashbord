@@ -30,7 +30,7 @@ export default function AdminSettingsPage() {
   const [selectedTableKey, setSelectedTableKey] = useState('offer_letters');
   const [localTableColumns, setLocalTableColumns] = useState([]);
   const [localSettings, setLocalSettings] = useState({
-    companyName: 'Altera Design Studio',
+    companyName: 'Aru  Design Studio',
     themePrimaryColor: '#A77B16',
     workingDaysPerMonth: 26,
     standardShiftHours: 8,

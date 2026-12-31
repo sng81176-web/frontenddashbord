@@ -300,7 +300,7 @@ export default function AdminAccessPage() {
     } catch (err) {
       setModalError(
         err?.response?.data?.message ||
-          "Failed to create user account. Please use a stronger password (e.g. AlteraPass#2026).",
+          "Failed to create user account. Please use a stronger password (e.g. Aru@123).",
       );
     } finally {
       setSubmitting(false);
@@ -366,7 +366,7 @@ export default function AdminAccessPage() {
     } catch (err) {
       setModalError(
         err?.response?.data?.message ||
-          "Failed to reset password. Please choose a stronger password (e.g. AlteraPass#2026).",
+          "Failed to reset password. Please choose a stronger password (e.g. AruPass#2026).",
       );
     } finally {
       setSubmitting(false);
@@ -1409,7 +1409,7 @@ export default function AdminAccessPage() {
                       type="email"
                       className="form-control"
                       required
-                      placeholder="admin@alterainterior.com"
+                      placeholder="admin@aruhomesolution.com"
                       value={adminForm.email}
                       onChange={(e) =>
                         setAdminForm({ ...adminForm, email: e.target.value })
@@ -1743,7 +1743,7 @@ export default function AdminAccessPage() {
                     type="password"
                     className="form-control"
                     required
-                    placeholder="Enter min 6 characters (e.g. AlteraPass#2026)"
+                    placeholder="Enter min 6 characters (e.g. AruPass#2026)"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                   />
