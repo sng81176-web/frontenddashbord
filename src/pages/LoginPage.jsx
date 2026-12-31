@@ -65,7 +65,7 @@ export default function LoginPage() {
       const isSuper =
         role === "SUPER_ADMIN" ||
         loggedUser?.email?.toLowerCase() ===
-          "alterakitcheninteriorr@gmail.com" ||
+          " " ||
         loggedUser?.employeeId === "EMP001";
 
       if (isSuper) {
@@ -152,7 +152,7 @@ export default function LoginPage() {
               className="form-input"
               placeholder={
                 isSuperLogin
-                  ? "alterakitcheninteriorr@gmail.com"
+                  ? " "
                   : "Enter your registered email or Employee ID"
               }
               value={form.email}

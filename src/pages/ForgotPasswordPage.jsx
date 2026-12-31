@@ -379,7 +379,7 @@ export default function ForgotPasswordPage() {
               </label>
               <input
                 type="text"
-                placeholder="e.g. alterakitcheninteriorr@gmail.com or EMP001"
+                placeholder="e.g. admin@aruhomesolution.com or EMP001"
                 value={email}
                 onChange={(e) => {
                   setEmail(e.target.value);

@@ -773,6 +773,14 @@ export default function App() {
                 }
               />
               <Route
+                path="/admin/finance"
+                element={
+                  <AdminProtectedRoute permissionKey="transactions">
+                    <AdminTransactionsPage />
+                  </AdminProtectedRoute>
+                }
+              />
+              <Route
                 path="/admin/quotations"
                 element={
                   <AdminProtectedRoute

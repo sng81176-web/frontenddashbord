@@ -445,7 +445,7 @@ export default function AdminAccessPage() {
     const isPanelAllowed =
       u.isAdminPanelEnabled === true ||
       r === "SUPER_ADMIN" ||
-      u.email === "alterakitcheninteriorr@gmail.com";
+      u.email === "admin@aruhomessolution.com";
 
     if (activeFilter === "ADMIN_ACCESS_ONLY" && !isPanelAllowed) {
       return false;
@@ -1106,7 +1106,7 @@ export default function AdminAccessPage() {
                   const isActive = u.status === "ACTIVE";
                   const isPrimarySuperAdmin =
                     u.role === "SUPER_ADMIN" ||
-                    u.email === "alterakitcheninteriorr@gmail.com";
+                    u.email === "admin@aruhomesolution.com";
 
                   return (
                     <tr
