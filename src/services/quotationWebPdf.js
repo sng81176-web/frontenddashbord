@@ -6,6 +6,10 @@
  */
 
 import { COMPANY_LOGO_DATA_URL } from "../constants/companyLogo";
+import {
+  getMasterQuotationCompany,
+  getMasterQuotationTerms,
+} from "../constants/quotationMasterTemplate";
 import api from "./api";
 import { renderHtmlToPdfBlob } from "./pdfHtmlRenderer";
 
@@ -82,46 +86,7 @@ export function utf8ToBase64(str) {
 }
 
 export function buildQuotationHtml(q) {
-  const defaultCompany = {
-    name: "ARU HOME SOLUTIONS",
-    tagline: "ARU HOME SOLUTIONS • Interior | Architect | Construction",
-    address:
-      "Sector 74, Golf Crse Extension Rd, Sector 73, Gurugram, Haryana 122101",
-    phone: "+91 9560095641",
-    email: "care@aruhomesolutions.com",
-    gstin: "",
-  };
-
-  const rawCompany = q.companyDetails || {};
-  const company = {
-    name: rawCompany.name || defaultCompany.name,
-    tagline: rawCompany.tagline || defaultCompany.tagline,
-    address:
-      !rawCompany.address ||
-      rawCompany.address.includes("Plot 42") ||
-      rawCompany.address.includes("New Delhi") ||
-      rawCompany.address.includes("Dhanwapur")
-        ? defaultCompany.address
-        : rawCompany.address,
-    phone:
-      !rawCompany.phone ||
-      rawCompany.phone.includes("98765") ||
-      rawCompany.phone.includes("9718374407")
-        ? defaultCompany.phone
-        : rawCompany.phone,
-    email:
-      !rawCompany.email ||
-      rawCompany.email.includes("EMAIL_ADDRESS") ||
-      rawCompany.email.includes("contact@aruhomesolution.com")
-        ? defaultCompany.email
-        : rawCompany.email,
-    gstin:
-      !rawCompany.gstin ||
-      rawCompany.gstin.includes("07AAAAA") ||
-      rawCompany.gstin.includes("06CFEPS8731P1Z0")
-        ? defaultCompany.gstin
-        : rawCompany.gstin,
-  };
+  const company = getMasterQuotationCompany(null, q.companyDetails);
 
   const client = q.client || {
     name: q.customerName || "Valued Client",
@@ -167,6 +132,8 @@ export function buildQuotationHtml(q) {
   // ── Build Room Work Item Tables ────────────────────────────────────────────
   let globalItemIndex = 0;
   let computedSubtotal = 0;
+  const roomSummaryRows = [];
+  const techSpecBlocks = [];
 
   const roomSectionsHtml = Object.keys(roomGroups)
     .map((roomName) => {
@@ -198,23 +165,56 @@ export function buildQuotationHtml(q) {
 
       const roomTotal = items.reduce((acc, it) => acc + getItemAmt(it), 0);
       computedSubtotal += roomTotal;
+      roomSummaryRows.push({ roomName, count: items.length, total: roomTotal });
 
       const itemRows = items
         .map((it) => {
           globalItemIndex++;
           const amt = getItemAmt(it);
 
-          // Specs list
+          // Optional item image (no float so html2pdf never overlaps text)
+          const itemImg = it.image || (Array.isArray(it.images) && it.images[0]) || "";
+
+          // Kitchen layout if applicable
+          const layoutLabel = it.layout || it.kitchenLayout || it.specifications?.layout || "";
+
+          // Specs list (only non-empty)
           const specs = it.specifications || {};
           const specEntries = Object.entries(specs).filter(([_, v]) =>
             Boolean(v),
           );
-          const specsHtml =
+          const specsCellHtml =
             specEntries.length > 0
-              ? `<div class="item-specs"><strong>Specifications:</strong> ${specEntries
-                  .map(([k, v]) => `${escapeHtml(k)}: ${escapeHtml(v)}`)
-                  .join(" | ")}</div>`
+              ? specEntries
+                  .map(([k, v]) => `<div><strong>${escapeHtml(k)}:</strong> ${escapeHtml(v)}</div>`)
+                  .join("")
               : "";
+
+          // Collect Technical Specification Card if item has specs or measurements
+          const m = it.measurements;
+          const hasTechDetails = specEntries.length > 0 || (m && (m.length > 0 || m.calculatedArea > 0)) || layoutLabel;
+          if (hasTechDetails) {
+            techSpecBlocks.push(`
+              <div style="border: 1px solid #E5DFD3; border-radius: 6px; padding: 8px 12px; margin-bottom: 8px; background: #FDFBF7; page-break-inside: avoid;">
+                <div style="display: flex; justify-content: space-between; border-bottom: 1px solid #E5DFD3; padding-bottom: 4px; margin-bottom: 6px; font-size: 8.5pt; font-weight: 700; color: #0F172A;">
+                  <span>${globalItemIndex}. ${escapeHtml(it.name)} <span style="font-weight: 500; color: #64748B;">(${escapeHtml(roomName)})</span></span>
+                  ${layoutLabel ? `<span style="color: #854D0E;">Layout: ${escapeHtml(layoutLabel)}</span>` : ""}
+                </div>
+                <table style="width: 100%; border-collapse: collapse; font-size: 7.8pt; color: #334155;">
+                  <tr>
+                    ${specs.carcass || specs.carcassBrand ? `<td style="width: 33%; vertical-align: top; padding-right: 8px;"><strong>Carcass:</strong> ${escapeHtml([specs.carcass, specs.carcassBrand].filter(Boolean).join(" • "))}</td>` : ""}
+                    ${specs.shutter || specs.finish || specs.shutterBrand || specs.brand ? `<td style="width: 33%; vertical-align: top; padding-right: 8px;"><strong>Shutter:</strong> ${escapeHtml([specs.shutter, specs.finish, specs.shutterBrand || specs.brand].filter(Boolean).join(" • "))}</td>` : ""}
+                    ${specs.hardware || specs.hardwareBrand || specs.thickness ? `<td style="width: 34%; vertical-align: top;"><strong>Hardware / Specs:</strong> ${escapeHtml([specs.hardware, specs.hardwareBrand, specs.thickness].filter(Boolean).join(" • "))}</td>` : ""}
+                  </tr>
+                  ${
+                    m && (m.length > 0 || m.calculatedArea > 0)
+                      ? `<tr><td colspan="3" style="padding-top: 4px; color: #475569;"><strong>Measurements:</strong> ${m.length || 0} × ${m.height || m.width || 0}${m.calculatedArea ? ` = ${m.calculatedArea} ${escapeHtml(it.unit || "Sq Ft")}` : ""} &bull; Qty: ${it.quantity || 1} &bull; Rate: ${formatINR(it.rate || 0)} &bull; Amount: <strong>${formatINR(amt)}</strong></td></tr>`
+                      : ""
+                  }
+                </table>
+              </div>
+            `);
+          }
 
           // Accessories list
           const accs = it.accessories || [];
@@ -226,29 +226,33 @@ export function buildQuotationHtml(q) {
                     const unitPrice =
                       a.unitPrice || (a.cost ? Math.round(a.cost / qty) : 0);
                     const totalCost = a.cost || qty * unitPrice;
-                    return `${escapeHtml(a.name)} (Qty: ${qty}, Unit Price: ${formatINR(unitPrice)}, Total: ${formatINR(totalCost)})`;
+                    return `${escapeHtml(a.name)} (${qty} × ${formatINR(unitPrice)} = ${formatINR(totalCost)})`;
                   })
                   .join("; ")}</div>`
               : "";
 
           // Dimension info
-          const m = it.measurements;
-          const dimInfo =
+          const dimText =
             m && m.length > 0 && (m.height > 0 || m.width > 0)
-              ? `<div class="item-specs"><strong>Measurements:</strong> ${m.length} × ${m.height || m.width} = ${m.calculatedArea} ${it.unit}</div>`
-              : "";
+              ? `${m.length} × ${m.height || m.width}${m.calculatedArea ? ` (${m.calculatedArea} ${escapeHtml(it.unit || "")})` : ""}`
+              : it.dimensions || "";
 
           return `
-            <tr>
+            <tr style="page-break-inside: avoid;">
               <td class="center font-bold">${globalItemIndex}</td>
               <td>
-                <div class="item-name">${escapeHtml(it.name)}</div>
-                ${it.description ? `<div class="item-desc">${escapeHtml(it.description)}</div>` : ""}
-                ${dimInfo}
-                ${specsHtml}
-                ${accsHtml}
-                ${it.remarks ? `<div class="item-note">Note: ${escapeHtml(it.remarks)}</div>` : ""}
+                <div style="${itemImg ? "display: flex; align-items: flex-start; gap: 8px;" : ""}">
+                  ${itemImg ? `<img src="${resolvePdfImageSrc(itemImg)}" style="width: 42px; height: 42px; object-fit: cover; border-radius: 4px; border: 1px solid #E2E8F0; flex-shrink: 0;" />` : ""}
+                  <div style="min-width: 0; flex: 1;">
+                    <div class="item-name">${escapeHtml(it.name)}</div>
+                    ${it.description ? `<div class="item-desc">${escapeHtml(it.description)}</div>` : ""}
+                    ${dimText ? `<div class="item-specs"><strong>Dimensions:</strong> ${escapeHtml(dimText)}</div>` : ""}
+                    ${accsHtml}
+                    ${it.remarks ? `<div class="item-note">Note: ${escapeHtml(it.remarks)}</div>` : ""}
+                  </div>
+                </div>
               </td>
+              <td style="font-size: 7.8pt; color: #334155;">${specsCellHtml || "Standard"}</td>
               <td class="center">${escapeHtml(it.unit || "Nos")}</td>
               <td class="center font-bold">${it.quantity || 1}</td>
               <td class="right">${formatINR(it.rate || 0)}</td>
@@ -260,23 +264,30 @@ export function buildQuotationHtml(q) {
 
       return `
         <div class="room-block">
-          <div class="room-header">
-            <span>${escapeHtml(roomName.toUpperCase())}</span>
-            <span>Area Subtotal: ${formatINR(roomTotal)}</span>
-          </div>
+          <table class="room-header-table">
+            <tr>
+              <td>${escapeHtml(roomName.toUpperCase())} <span style="font-weight: 500; font-size: 8pt; color: #64748B;">(${items.length} ${items.length === 1 ? "item" : "items"})</span></td>
+              <td class="right" style="color: #854D0E;">Room Subtotal: ${formatINR(roomTotal)}</td>
+            </tr>
+          </table>
           <table class="item-table">
             <thead>
               <tr>
-                <th class="center" style="width: 4%;">#</th>
-                <th style="width: 48%;">Item Description &amp; Specifications</th>
-                <th class="center" style="width: 10%;">Unit</th>
-                <th class="center" style="width: 8%;">Qty</th>
-                <th class="right" style="width: 14%;">Rate</th>
-                <th class="right" style="width: 16%;">Amount</th>
+                <th class="center" style="width: 6%;">Sr.</th>
+                <th style="width: 32%;">Item / Description</th>
+                <th style="width: 22%;">Specifications</th>
+                <th class="center" style="width: 8%;">Unit</th>
+                <th class="center" style="width: 7%;">Qty</th>
+                <th class="right" style="width: 12%;">Rate</th>
+                <th class="right" style="width: 13%;">Amount</th>
               </tr>
             </thead>
             <tbody>
               ${itemRows}
+              <tr style="background: #F8FAFC; border-top: 1.5px solid #CBD5E1; page-break-inside: avoid;">
+                <td colspan="6" class="right font-bold" style="color: #334155;">${escapeHtml(roomName)} Subtotal:</td>
+                <td class="right font-bold" style="color: #0F172A;">${formatINR(roomTotal)}</td>
+              </tr>
             </tbody>
           </table>
         </div>
@@ -295,20 +306,24 @@ export function buildQuotationHtml(q) {
     0,
   );
 
+  const hasAccImages = standaloneAccessories.some((acc) =>
+    (Array.isArray(acc.images) && acc.images.filter(Boolean).length > 0) || Boolean(acc.image)
+  );
+
   const standaloneAccHtml =
     standaloneAccessories.length > 0
       ? `
-      <div class="section-title">4. Standalone Accessories</div>
+      <div class="section-title">Accessories</div>
       <table class="item-table">
         <thead>
           <tr>
-            <th class="center" style="width: 5%;">#</th>
-            <th class="center" style="width: 12%;">Image</th>
-            <th style="width: 45%;">Accessory Name &amp; Description</th>
-            <th class="center" style="width: 8%;">Qty</th>
+            <th class="center" style="width: 5%;">Sr.</th>
+            ${hasAccImages ? '<th class="center" style="width: 12%;">Image</th>' : ''}
+            <th style="width: ${hasAccImages ? '45%' : '57%'};">Accessory Name &amp; Brand</th>
             <th class="center" style="width: 8%;">Unit</th>
-            <th class="right" style="width: 10%;">Unit Price</th>
-            <th class="right" style="width: 12%;">Total Price</th>
+            <th class="center" style="width: 8%;">Qty</th>
+            <th class="right" style="width: 10%;">Price</th>
+            <th class="right" style="width: 12%;">Total</th>
           </tr>
         </thead>
         <tbody>
@@ -321,30 +336,32 @@ export function buildQuotationHtml(q) {
                 ? acc.images.filter(Boolean)
                 : (acc.image ? [acc.image] : []);
               const imageCellHtml = allAccImages.length === 0
-                ? '<span style="color: #94A3B8; font-size: 7.5pt;">No Image</span>'
+                ? ''
                 : allAccImages.length === 1
-                ? `<img src="${resolvePdfImageSrc(allAccImages[0])}" style="max-width: 80px; max-height: 80px; object-fit: contain; border-radius: 4px; border: 1px solid #CBD5E1;" />`
-                : `<div style="display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; max-width: 170px; margin: 0 auto;">
-                    ${allAccImages.map(img => `<img src="${resolvePdfImageSrc(img)}" style="width: 44px; height: 44px; object-fit: contain; border-radius: 3px; border: 1px solid #CBD5E1; background: #fff;" />`).join("")}
+                ? `<img src="${resolvePdfImageSrc(allAccImages[0])}" style="max-width: 64px; max-height: 64px; object-fit: contain; border-radius: 4px; border: 1px solid #CBD5E1;" />`
+                : `<div style="display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; max-width: 150px; margin: 0 auto;">
+                    ${allAccImages.map(img => `<img src="${resolvePdfImageSrc(img)}" style="width: 40px; height: 40px; object-fit: contain; border-radius: 3px; border: 1px solid #CBD5E1; background: #fff;" />`).join("")}
                    </div>`;
               return `
             <tr style="page-break-inside: avoid;">
               <td class="center font-bold">${idx + 1}</td>
-              <td class="center">
-                ${imageCellHtml}
-              </td>
+              ${hasAccImages ? `<td class="center">${imageCellHtml}</td>` : ''}
               <td>
-                <div class="item-name">${escapeHtml(acc.name)}</div>
+                <div class="item-name">${escapeHtml(acc.name)}${acc.brand ? ` <span style="font-weight: 500; font-size: 7.8pt; color: #64748B;">(${escapeHtml(acc.brand)})</span>` : ""}</div>
                 ${acc.description ? `<div class="item-desc">${escapeHtml(acc.description)}</div>` : ""}
               </td>
-              <td class="center font-bold">${acc.quantity || 1}</td>
               <td class="center">${escapeHtml(acc.unit || "Nos")}</td>
+              <td class="center font-bold">${acc.quantity || 1}</td>
               <td class="right">${formatINR(acc.price || 0)}</td>
               <td class="right font-bold">${formatINR(accTotal)}</td>
             </tr>
           `;
             })
             .join("")}
+          <tr style="background: #FDFBF7; border-top: 1.5px solid #A77B16; page-break-inside: avoid;">
+            <td colspan="${hasAccImages ? 6 : 5}" class="right font-bold" style="color: #854D0E;">Accessories Total:</td>
+            <td class="right font-bold" style="color: #854D0E;">${formatINR(accessoriesTotal)}</td>
+          </tr>
         </tbody>
       </table>`
       : "";
@@ -409,6 +426,11 @@ export function buildQuotationHtml(q) {
           `,
             )
             .join("")}
+          <tr style="background: #F8FAFC; border-top: 1.5px solid #CBD5E1;">
+            <td colspan="3" class="right font-bold">Total Payment Schedule:</td>
+            <td class="center font-bold">${milestones.reduce((s, m) => s + (Number(m.percentage) || 0), 0)}%</td>
+            <td class="right font-bold">${formatINR(grandTotal)}</td>
+          </tr>
         </tbody>
       </table>`
       : "";
@@ -577,12 +599,46 @@ export function buildQuotationHtml(q) {
   };
 
   // ── Terms & Conditions ─────────────────────────────────────────────────────
-  const terms = q.termsAndConditions || [
-    "1. Quotation Validity: 30 days from date of issue.",
-    "2. Measurement Variation: Cost may vary as per actual site measurements and drawings.",
-    "3. Milestone Payments: Work commences upon milestone release.",
-    "4. GST @ 18% is applicable as per government statutory norms.",
-  ];
+  const terms = getMasterQuotationTerms(null, q.termsAndConditions);
+  const selectedRoomsList = Array.isArray(q.selectedRooms) && q.selectedRooms.length > 0
+    ? q.selectedRooms
+    : Object.keys(roomGroups).filter((r) => r && r !== "General Works");
+  const preparedByDisplay = q.preparedByName || q.createdByName || "ARU HOME SOLUTIONS Team";
+  const projectDescDisplay = q.projectDescription || q.notes || "";
+
+  const hasAnyItems = Array.isArray(q.items) && q.items.length > 0;
+  const page1RoomSummaryHtml = roomSummaryRows.length > 0 && hasAnyItems
+    ? `
+    <div class="section-title">Project Scope Overview</div>
+    <table class="standard-table" style="margin-bottom: 16px;">
+      <thead>
+        <tr>
+          <th style="width: 8%;" class="center">Sr.</th>
+          <th style="width: 52%;">Room / Area</th>
+          <th style="width: 18%;" class="center">Items</th>
+          <th style="width: 22%;" class="right">Estimated Amount</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${roomSummaryRows
+          .map(
+            (r, idx) => `
+          <tr>
+            <td class="center">${idx + 1}</td>
+            <td class="font-bold">${escapeHtml(r.roomName)}</td>
+            <td class="center">${r.count}</td>
+            <td class="right font-bold">${formatINR(r.total)}</td>
+          </tr>
+        `,
+          )
+          .join("")}
+        <tr style="background: #FEF9EC; border-top: 1.5px solid #A77B16;">
+          <td colspan="3" class="right font-bold" style="color: #854D0E;">Total Room-wise Amount:</td>
+          <td class="right font-bold" style="color: #854D0E;">${formatINR(computedSubtotal)}</td>
+        </tr>
+      </tbody>
+    </table>`
+    : "";
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -592,130 +648,186 @@ export function buildQuotationHtml(q) {
   <style>
     @page {
       size: A4;
-      margin: 12mm 15mm 12mm 15mm;
+      margin: 12mm 14mm 16mm 14mm;
+      @bottom-left {
+        content: "${escapeHtml(company.name)} • ${escapeHtml(quotationNumber)}";
+        font-size: 7.5pt;
+        color: #64748B;
+      }
+      @bottom-right {
+        content: "Page " counter(page) " of " counter(pages);
+        font-size: 7.5pt;
+        color: #64748B;
+      }
     }
     * {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
     }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-      font-size: 9.5pt;
+    body, .quotation-pdf-root {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-size: 9pt;
       color: #1E293B;
+      background: #F7F4EC;
+      line-height: 1.45;
+      padding: 18px;
+    }
+    .quotation-sheet {
       background: #FFFFFF;
-      line-height: 1.4;
-      padding: 10px 0;
+      border: 1px solid #E5DFD3;
+      border-top: 4px solid #A77B16;
+      border-radius: 10px;
+      padding: 22px 26px;
+      max-width: 820px;
+      margin: 0 auto;
+      box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
+    }
+    .quotation-pdf-root {
+      background: #FFFFFF !important;
+      padding: 0 !important;
+    }
+    .quotation-pdf-root .quotation-sheet {
+      border: none;
+      border-top: 4px solid #A77B16;
+      border-radius: 0;
+      padding: 12px 4px 0;
+      max-width: 100%;
+      box-shadow: none;
+    }
+    @media print {
+      body {
+        background: #FFFFFF !important;
+        padding: 0 !important;
+      }
+      .quotation-sheet {
+        border: none !important;
+        border-top: 4px solid #A77B16 !important;
+        border-radius: 0 !important;
+        padding: 12px 0 0 !important;
+        max-width: 100% !important;
+        box-shadow: none !important;
+      }
     }
 
-    /* ── Header ── */
+    /* ── Modern Header ── */
     .header-table {
       width: 100%;
       border-collapse: collapse;
-      border-bottom: 2px solid #A77B16;
-      padding-bottom: 12px;
+      padding-bottom: 14px;
       margin-bottom: 16px;
+      border-bottom: 2px solid #A77B16;
     }
     .header-table td {
       vertical-align: top;
     }
     .company-logo {
-      height: 62px;
+      height: 54px;
       width: auto;
-      max-width: 280px;
+      max-width: 240px;
       object-fit: contain;
       margin-bottom: 6px;
       display: block;
     }
     .company-name {
-      font-size: 14pt;
+      font-size: 13pt;
       font-weight: 800;
-      color: #A77B16;
-      letter-spacing: 0.5px;
+      color: #0F172A;
+      letter-spacing: 0.3px;
     }
     .company-details {
-      font-size: 8.5pt;
-      color: #475569;
-      line-height: 1.35;
-      margin-top: 2px;
+      font-size: 8pt;
+      color: #64748B;
+      line-height: 1.45;
+      margin-top: 3px;
     }
     .header-right {
       text-align: right;
     }
     .doc-title {
-      font-size: 16pt;
+      font-size: 18pt;
       font-weight: 800;
-      color: #A77B16;
-      letter-spacing: 1px;
+      color: #0F172A;
+      letter-spacing: 1.2px;
       text-transform: uppercase;
     }
+    .doc-accent-line {
+      width: 56px;
+      height: 3px;
+      background: #A77B16;
+      margin: 4px 0 8px auto;
+      border-radius: 2px;
+    }
     .doc-meta {
-      font-size: 9pt;
+      font-size: 8.5pt;
       color: #334155;
-      margin-top: 4px;
-      line-height: 1.4;
+      line-height: 1.55;
     }
     .doc-status {
       display: inline-block;
-      margin-top: 4px;
-      padding: 2px 8px;
-      border: 1px solid #A77B16;
-      font-size: 8pt;
+      margin-top: 6px;
+      padding: 2px 10px;
+      border: 1px solid #E5D4A0;
+      font-size: 7.5pt;
       font-weight: 700;
       text-transform: uppercase;
-      color: #A77B16;
-      background: #FBF4E3;
-      border-radius: 4px;
+      color: #854D0E;
+      background: #FEF9EC;
+      border-radius: 999px;
     }
 
-    /* ── Client & Project Info ── */
+    /* ── Client & Project Info Cards ── */
     .info-section {
       width: 100%;
-      border-collapse: collapse;
+      border-collapse: separate;
+      border-spacing: 0;
       margin-bottom: 18px;
       page-break-inside: avoid;
     }
     .info-card {
       width: 49%;
       vertical-align: top;
-      border: 1px solid #CBD5E1;
-      background: #FDF2F4;
-      padding: 10px 12px;
-      border-radius: 4px;
+      border: 1px solid #E5DFD3;
+      background: #FDFBF7;
+      padding: 12px 14px;
+      border-radius: 8px;
     }
     .info-card-title {
-      font-size: 9pt;
+      font-size: 8pt;
       font-weight: 800;
       text-transform: uppercase;
       color: #A77B16;
-      letter-spacing: 0.5px;
-      border-bottom: 1.5px solid #A77B16;
-      padding-bottom: 4px;
-      margin-bottom: 6px;
+      letter-spacing: 0.7px;
+      border-bottom: 1px solid #E2E8F0;
+      padding-bottom: 5px;
+      margin-bottom: 8px;
     }
     .info-card-name {
-      font-size: 11pt;
+      font-size: 10.5pt;
       font-weight: 700;
       color: #0F172A;
-      margin-bottom: 4px;
+      margin-bottom: 5px;
     }
     .info-row {
-      font-size: 8.5pt;
-      color: #334155;
-      margin-bottom: 2px;
+      font-size: 8.2pt;
+      color: #475569;
+      margin-bottom: 3px;
+    }
+    .info-row strong {
+      color: #1E293B;
     }
 
     /* ── Section Title ── */
     .section-title {
-      font-size: 10pt;
+      font-size: 9.5pt;
       font-weight: 800;
       text-transform: uppercase;
-      color: #A77B16;
-      letter-spacing: 0.5px;
-      border-bottom: 2px solid #A77B16;
-      padding-bottom: 3px;
-      margin-top: 16px;
-      margin-bottom: 8px;
+      color: #0F172A;
+      letter-spacing: 0.6px;
+      border-left: 3px solid #A77B16;
+      padding-left: 8px;
+      margin-top: 18px;
+      margin-bottom: 10px;
       page-break-after: avoid;
     }
 
@@ -724,16 +836,19 @@ export function buildQuotationHtml(q) {
       margin-bottom: 16px;
       page-break-inside: avoid;
     }
-    .room-header {
-      background: #A77B16;
-      border: 1px solid #A77B16;
-      border-bottom: none;
-      padding: 6px 10px;
-      font-size: 9.5pt;
+    .room-header-table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #FDFBF7;
+      border: 1px solid #CBD5E1;
+      border-bottom: 2px solid #A77B16;
+      border-radius: 6px 6px 0 0;
+    }
+    .room-header-table td {
+      padding: 7px 12px;
+      font-size: 9pt;
       font-weight: 800;
-      color: #FFFFFF;
-      display: flex;
-      justify-content: space-between;
+      color: #0F172A;
     }
 
     /* ── Item Table ── */
@@ -741,15 +856,17 @@ export function buildQuotationHtml(q) {
       width: 100%;
       border-collapse: collapse;
       border: 1px solid #CBD5E1;
-      font-size: 8.5pt;
+      border-top: none;
+      font-size: 8.2pt;
     }
     .item-table th {
-      background: #FBF4E3;
-      color: #A77B16;
-      font-size: 8pt;
+      background: #F1F5F9;
+      color: #334155;
+      font-size: 7.5pt;
       font-weight: 700;
       text-transform: uppercase;
-      padding: 6px 8px;
+      letter-spacing: 0.4px;
+      padding: 7px 8px;
       border-bottom: 1px solid #CBD5E1;
       border-right: 1px solid #E2E8F0;
     }
@@ -757,7 +874,7 @@ export function buildQuotationHtml(q) {
       border-right: none;
     }
     .item-table td {
-      padding: 6px 8px;
+      padding: 7px 8px;
       border-bottom: 1px solid #E2E8F0;
       border-right: 1px solid #E2E8F0;
       vertical-align: top;
@@ -766,29 +883,29 @@ export function buildQuotationHtml(q) {
     .item-table td:last-child {
       border-right: none;
     }
-    .item-table tr:nth-child(even) {
+    .item-table tbody tr:nth-child(even) {
       background: #FAFAFA;
     }
     .item-name {
       font-weight: 700;
       color: #0F172A;
-      font-size: 9pt;
+      font-size: 8.8pt;
       margin-bottom: 2px;
     }
     .item-desc {
       color: #475569;
       margin-bottom: 3px;
-      font-size: 8pt;
+      font-size: 7.8pt;
     }
     .item-specs {
-      font-size: 8pt;
+      font-size: 7.8pt;
       color: #475569;
       margin-top: 2px;
     }
     .item-accs {
-      font-size: 8pt;
+      font-size: 7.8pt;
       color: #475569;
-      margin-top: 2px;
+      margin-top: 3px;
     }
     .item-note {
       font-size: 7.5pt;
@@ -797,39 +914,41 @@ export function buildQuotationHtml(q) {
       margin-top: 2px;
     }
 
-    /* ── Summary Table & Layout ── */
+    /* ── Summary Table ── */
     .summary-container {
       width: 100%;
-      margin-top: 16px;
-      margin-bottom: 16px;
+      margin-top: 14px;
+      margin-bottom: 14px;
       page-break-inside: avoid;
     }
     .summary-table {
       width: 48%;
       margin-left: auto;
       border-collapse: collapse;
-      font-size: 9pt;
+      font-size: 8.8pt;
       border: 1px solid #CBD5E1;
+      border-radius: 6px;
+      overflow: hidden;
     }
     .summary-table td {
-      padding: 5px 10px;
+      padding: 6px 12px;
       border-bottom: 1px solid #E2E8F0;
     }
     .summary-table tr.grand-row td {
-      background: #FBF4E3;
-      color: #A77B16;
-      border-top: 2px solid #A77B16;
+      background: #A77B16;
+      color: #FFFFFF;
+      border-top: 2px solid #854D0E;
       font-weight: 800;
-      font-size: 11pt;
+      font-size: 10.8pt;
       border-bottom: none;
     }
 
-    /* ── Tables (Milestones, Transactions, Bank) ── */
+    /* ── Standard Tables (Milestones, Transactions) ── */
     .standard-table {
       width: 100%;
       border-collapse: collapse;
       border: 1px solid #CBD5E1;
-      font-size: 8.5pt;
+      font-size: 8.2pt;
       margin-bottom: 14px;
       page-break-inside: auto;
     }
@@ -838,15 +957,14 @@ export function buildQuotationHtml(q) {
     }
     .standard-table tbody tr {
       page-break-inside: avoid;
-      page-break-after: auto;
     }
     .standard-table th {
-      background: #FBF4E3;
-      color: #A77B16;
-      font-size: 8pt;
+      background: #F1F5F9;
+      color: #334155;
+      font-size: 7.5pt;
       font-weight: 700;
       text-transform: uppercase;
-      padding: 6px 8px;
+      padding: 7px 8px;
       border-bottom: 1px solid #CBD5E1;
       border-right: 1px solid #E2E8F0;
     }
@@ -863,56 +981,45 @@ export function buildQuotationHtml(q) {
       border-right: none;
     }
 
-    /* ── Bank Grid Horizontal ── */
-    .bank-table {
-      width: 100%;
-      border-collapse: collapse;
-      border: 1px solid #CBD5E1;
-      font-size: 8.5pt;
-      margin-bottom: 14px;
-      page-break-inside: avoid;
-    }
-    .bank-table td {
-      padding: 8px 10px;
-      border-right: 1px solid #E2E8F0;
-      vertical-align: top;
-    }
-    .bank-table td:last-child {
-      border-right: none;
-    }
-
     /* ── Terms & Notes ── */
     .terms-block {
       border: 1px solid #E2E8F0;
+      border-left: 3px solid #A77B16;
       background: #F8FAFC;
-      padding: 8px 12px;
+      padding: 10px 14px;
       font-size: 8pt;
       color: #475569;
-      line-height: 1.4;
-      margin-bottom: 16px;
+      line-height: 1.5;
+      margin-bottom: 18px;
+      border-radius: 0 6px 6px 0;
       page-break-inside: avoid;
     }
 
     /* ── Signatures ── */
     .signature-table {
       width: 100%;
-      margin-top: 32px;
+      margin-top: 28px;
       page-break-inside: avoid;
     }
     .signature-box {
-      width: 45%;
       vertical-align: bottom;
+      border: 1px solid #E2E8F0;
+      border-radius: 6px;
+      padding: 12px 14px;
+      background: #FAFAFA;
     }
     .signature-line {
-      margin-top: 40px;
-      padding-top: 4px;
-      font-size: 9pt;
+      margin-top: 34px;
+      padding-top: 5px;
+      border-top: 1px solid #94A3B8;
+      font-size: 8.8pt;
       font-weight: 700;
       color: #0F172A;
     }
     .signature-sub {
-      font-size: 8pt;
+      font-size: 7.8pt;
       color: #64748B;
+      margin-top: 2px;
     }
 
     /* Helper Utilities */
@@ -922,24 +1029,25 @@ export function buildQuotationHtml(q) {
   </style>
 </head>
 <body>
+<div class="quotation-sheet">
 
   <!-- Header -->
   <table class="header-table">
     <tr>
-      <td style="width: 55%; vertical-align: top;">
-        <img src="${COMPANY_LOGO_DATA_URL}" alt="ARU HOME SOLUTIONS Logo" class="company-logo" />
-        <div class="company-name">${escapeHtml(company.name)}</div>
-        <div class="company-details">
+      <td style="width: 60%; vertical-align: top;">
+        <img src="${COMPANY_LOGO_DATA_URL}" alt="ARU HOME SOLUTIONS Logo" class="company-logo" style="height: 48px; margin-bottom: 8px;" />
+        <div class="company-name" style="color: #8E6E1E; font-size: 16pt; font-weight: 600; letter-spacing: 0.4px;">${escapeHtml(company.name)}</div>
+        <div class="company-details" style="color: #64748B; font-size: 8.5pt; margin-top: 4px;">
           ${escapeHtml(company.address)}<br />
-          Phone: ${escapeHtml(company.phone)} &bull; Email: ${escapeHtml(company.email)}${company.gstin ? `<br />\n          <strong>GSTIN:</strong> ${escapeHtml(company.gstin)}` : ""}
+          ${escapeHtml(company.phone)} &middot; ${escapeHtml(company.email)}${company.website ? ` &middot; ${escapeHtml(company.website)}` : ""}${company.gstin ? `<br />\n          <strong>GSTIN:</strong> ${escapeHtml(company.gstin)}` : ""}
         </div>
       </td>
-      <td style="width: 45%; vertical-align: top;" class="header-right">
-        <div class="doc-title"> QUOTATION</div>
-        <div class="doc-meta">
-          <strong>Quotation No:</strong> ${escapeHtml(quotationNumber)}${q.revision ? ` (Rev ${q.revision})` : ""}<br />
-          <strong>Date:</strong> ${qDate}<br />
-          <strong>Valid Until:</strong> ${vUntil}
+      <td style="width: 40%; vertical-align: top;" class="header-right">
+        <div class="doc-title" style="font-size: 14pt; font-weight: 800; color: #0F172A; letter-spacing: 0.8px;">QUOTATION</div>
+        <div class="doc-meta" style="margin-top: 4px;">
+          <div style="font-weight: 800; font-size: 10pt; color: #0F172A;">${escapeHtml(quotationNumber)}${q.revision ? ` (Rev ${q.revision})` : ""}</div>
+          <div style="color: #64748B; font-size: 8.5pt; margin-top: 2px;">Date: ${qDate}</div>
+          <div style="color: #64748B; font-size: 8.5pt;">Valid until: ${vUntil}</div>
         </div>
       </td>
     </tr>
@@ -949,27 +1057,52 @@ export function buildQuotationHtml(q) {
   <table class="info-section">
     <tr>
       <td class="info-card" style="width: 49%;">
-        <div class="info-card-title">1. Client Information</div>
+        <div class="info-card-title">Prepared For (Customer)</div>
         <div class="info-card-name">${escapeHtml(client.name)}</div>
         ${client.company ? `<div class="info-row"><strong>Company:</strong> ${escapeHtml(client.company)}</div>` : ""}
-        <div class="info-row"><strong>Phone:</strong> ${escapeHtml(client.phone || "—")}</div>
-        <div class="info-row"><strong>Email:</strong> ${escapeHtml(client.email || "—")}</div>
+        ${client.phone ? `<div class="info-row"><strong>Phone:</strong> ${escapeHtml(client.phone)}</div>` : ""}
+        ${client.email ? `<div class="info-row"><strong>Email:</strong> ${escapeHtml(client.email)}</div>` : ""}
+        ${client.address ? `<div class="info-row"><strong>Address:</strong> ${escapeHtml(client.address)}</div>` : ""}
         ${client.gstin ? `<div class="info-row"><strong>GSTIN:</strong> ${escapeHtml(client.gstin)}</div>` : ""}
       </td>
       <td style="width: 2%;"></td>
       <td class="info-card" style="width: 49%;">
-        <div class="info-card-title">2. Project &amp; Site Details</div>
-        <div class="info-card-name">${escapeHtml(q.projectTitle || "Interior Execution")}</div>
-        <div class="info-row"><strong>Project Type:</strong> ${escapeHtml(q.projectType || "Residential Interior")}</div>
-        <div class="info-row"><strong>Site Address:</strong> ${escapeHtml(q.siteLocation || client.address || "Onsite")}</div>
-        <div class="info-row"><strong>Designer:</strong> ${escapeHtml(q.assignedDesignerName || "ARU HOME SOLUTIONS Design Team")}</div>
+        <div class="info-card-title">Project &amp; Site Details</div>
+        <div class="info-card-name">${escapeHtml(q.projectTitle || "Interior Design & Execution")}</div>
+        ${q.projectType ? `<div class="info-row"><strong>Project Type:</strong> ${escapeHtml(q.projectType)}</div>` : ""}
+        ${q.siteLocation || client.address ? `<div class="info-row"><strong>Project Address:</strong> ${escapeHtml(q.siteLocation || client.address)}</div>` : ""}
+        ${selectedRoomsList.length > 0 ? `<div class="info-row"><strong>Selected Rooms:</strong> ${escapeHtml(selectedRoomsList.join(", "))}</div>` : ""}
+        <div class="info-row"><strong>Prepared By:</strong> ${escapeHtml(preparedByDisplay)}</div>
+        ${q.assignedDesignerName ? `<div class="info-row"><strong>Designer:</strong> ${escapeHtml(q.assignedDesignerName)}</div>` : ""}
       </td>
     </tr>
   </table>
 
-  <!-- 3. Items / Scope of Work -->
-  <div class="section-title">3. Items / Scope of Work</div>
+  <div style="background: #FEF9EC; border: 1px solid #FDE68A; border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; font-size: 8.3pt; color: #475569; page-break-inside: avoid;">
+    <strong style="color: #854D0E;">Proposal Overview:</strong> Thank you for considering <strong>${escapeHtml(company.name)}</strong> for your interior design and execution requirements. This commercial proposal outlines the room-wise Bill of Quantities (BOQ), material specifications, and payment schedule tailored for <strong>${escapeHtml(q.projectTitle || client.name)}</strong>.
+    ${projectDescDisplay ? `<div style="margin-top: 4px; color: #334155;"><strong>Notes:</strong> ${escapeHtml(projectDescDisplay)}</div>` : ""}
+  </div>
+
+  ${page1RoomSummaryHtml}
+
+  <!-- Room-Wise Modular Wood Work BOQ -->
+  <div class="section-title">Modular Wood Work – Room-Wise BOQ</div>
   ${roomSectionsHtml}
+  ${
+    hasAnyItems
+      ? `<div style="background: #FDFBF7; border: 1px solid #E5D4A0; border-radius: 6px; padding: 8px 12px; margin-bottom: 14px; display: flex; justify-content: space-between; font-size: 9pt; font-weight: 800; color: #854D0E; page-break-inside: avoid;">
+          <span>Modular Wood Work Total</span>
+          <span>${formatINR(computedSubtotal)}</span>
+        </div>`
+      : ""
+  }
+
+  ${
+    techSpecBlocks.length > 0
+      ? `<div class="section-title">Material &amp; Product Specifications</div>
+         ${techSpecBlocks.join("")}`
+      : ""
+  }
 
   <!-- 4. Standalone Accessories -->
   ${standaloneAccHtml}
@@ -978,11 +1111,29 @@ export function buildQuotationHtml(q) {
   ${milestonesHtml}
 
   <!-- 5. Cost Summary -->
-  <div class="section-title">5. Cost Summary</div>
+  <div class="section-title">Financial Summary</div>
   <div class="summary-container">
     <table class="summary-table">
+      ${
+        computedSubtotal > 0
+          ? `
       <tr>
-        <td>Items Subtotal:</td>
+        <td>Total Room-wise Amount:</td>
+        <td class="right font-bold">${formatINR(computedSubtotal)}</td>
+      </tr>`
+          : ""
+      }
+      ${
+        accessoriesTotal > 0
+          ? `
+      <tr>
+        <td>Accessories Subtotal:</td>
+        <td class="right font-bold">${formatINR(accessoriesTotal)}</td>
+      </tr>`
+          : ""
+      }
+      <tr>
+        <td>Subtotal:</td>
         <td class="right font-bold">${formatINR(subtotal)}</td>
       </tr>
       ${
@@ -1016,13 +1167,13 @@ export function buildQuotationHtml(q) {
         discount > 0
           ? `
       <tr>
-        <td style="color: #A77B16;">Special Discount:</td>
+        <td style="color: #A77B16;">Discount (${pricing.discountType === "PERCENT" ? `${pricing.discountValue || 0}%` : "Fixed"}):</td>
         <td class="right" style="color: #A77B16;">-${formatINR(discount)}</td>
       </tr>`
           : ""
       }
       <tr style="border-top: 1px solid #CBD5E1;">
-        <td class="font-bold">Subtotal / Taxable Amount:</td>
+        <td class="font-bold">Taxable Value:</td>
         <td class="right font-bold">${formatINR(taxable)}</td>
       </tr>
       ${
@@ -1043,9 +1194,22 @@ export function buildQuotationHtml(q) {
       </tr>`
       }
       <tr class="grand-row">
-        <td>Estimated Grand Total:</td>
+        <td>Grand Total:</td>
         <td class="right">${formatINR(grandTotal)}</td>
       </tr>
+      ${
+        paySummary.paidAmount > 0
+          ? `
+      <tr>
+        <td style="color: #166534; font-weight: 600;">Advance / Amount Paid:</td>
+        <td class="right font-bold" style="color: #166534;">-${formatINR(paySummary.paidAmount)}</td>
+      </tr>
+      <tr style="background: #FEF9EC;">
+        <td class="font-bold" style="color: #854D0E;">Balance Payable:</td>
+        <td class="right font-bold" style="color: #854D0E;">${formatINR(paySummary.remainingAmount)}</td>
+      </tr>`
+          : ""
+      }
     </table>
   </div>
   ${
@@ -1086,17 +1250,30 @@ export function buildQuotationHtml(q) {
       : ""
   }
 
-  <!-- 8. Signature Section -->
+  <!-- 8. Customer Acceptance & Company Authorization -->
   <table class="signature-table">
     <tr>
-      <td style="width: 50%;"></td>
-      <td class="signature-box" style="width: 50%; text-align: right;">
-        <div class="signature-line" style="margin-left: auto;">For ${escapeHtml(company.name)}</div>
-        <div class="signature-sub">Authorized Signatory</div>
+      <td class="signature-box" style="width: 48%; text-align: left; vertical-align: bottom; background: #FDFBF7; border-color: #E5DFD3;">
+        <div style="font-size: 8.5pt; font-weight: 800; color: #A77B16; margin-bottom: 14px; text-transform: uppercase;">Client Acceptance</div>
+        <div class="info-row" style="margin-bottom: 14px;"><strong>Customer Name:</strong> ${escapeHtml(client.name)}</div>
+        <div class="signature-line" style="margin-left: 0;">Signature</div>
+        <div class="signature-sub">Date: _______________</div>
+      </td>
+      <td style="width: 4%;"></td>
+      <td class="signature-box" style="width: 48%; text-align: right; vertical-align: bottom; background: #FDFBF7; border-color: #E5DFD3;">
+        <div style="font-size: 8.5pt; font-weight: 800; color: #A77B16; margin-bottom: 14px; text-transform: uppercase;">Authorized Signature</div>
+        <div class="info-row" style="margin-bottom: 14px;"><strong>${escapeHtml(company.name)}</strong></div>
+        <div class="signature-line" style="margin-left: auto;">Authorized Representative</div>
+        <div class="signature-sub">Date: _______________ &bull; Company Stamp</div>
       </td>
     </tr>
   </table>
 
+  <div style="text-align: center; margin-top: 18px; padding-top: 10px; border-top: 1px solid #E5DFD3; font-size: 8pt; color: #64748B; page-break-inside: avoid;">
+    Thank you for considering <strong style="color: #A77B16;">${escapeHtml(company.name)}</strong>. We look forward to crafting your space with precision and care.
+  </div>
+
+</div>
 </body>
 </html>`;
 }
@@ -1152,6 +1329,28 @@ export async function syncQuotationPdfToDrive(q) {
     headers: { "Content-Type": undefined },
   });
   return res.data;
+}
+
+/**
+ * Generate and directly download a real A4 .pdf file using the master quotation HTML
+ */
+export async function downloadQuotationPdf(q) {
+  try {
+    const { blob, filename } = await generateQuotationPdfBlob(q);
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename || getQuotationPdfFileName(q);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    return { success: true, filename };
+  } catch (err) {
+    console.warn("Direct PDF blob download failed, falling back to print:", err);
+    await printQuotation(q);
+    return { success: false, fallback: "print" };
+  }
 }
 
 export async function printQuotation(q) {
@@ -1308,6 +1507,40 @@ export function buildTransactionRecordsReportHtml({
         `;
           })
           .join("");
+
+  const hasAnyItems = Array.isArray(q.items) && q.items.length > 0;
+  const page1RoomSummaryHtml = roomSummaryRows.length > 0 && hasAnyItems
+    ? `
+    <div class="section-title">Project Scope Overview</div>
+    <table class="standard-table" style="margin-bottom: 16px;">
+      <thead>
+        <tr>
+          <th style="width: 8%;" class="center">Sr.</th>
+          <th style="width: 52%;">Room / Area</th>
+          <th style="width: 18%;" class="center">Items</th>
+          <th style="width: 22%;" class="right">Estimated Amount</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${roomSummaryRows
+          .map(
+            (r, idx) => `
+          <tr>
+            <td class="center">${idx + 1}</td>
+            <td class="font-bold">${escapeHtml(r.roomName)}</td>
+            <td class="center">${r.count}</td>
+            <td class="right font-bold">${formatINR(r.total)}</td>
+          </tr>
+        `,
+          )
+          .join("")}
+        <tr style="background: #FEF9EC; border-top: 1.5px solid #A77B16;">
+          <td colspan="3" class="right font-bold" style="color: #854D0E;">Total Room-wise Amount:</td>
+          <td class="right font-bold" style="color: #854D0E;">${formatINR(computedSubtotal)}</td>
+        </tr>
+      </tbody>
+    </table>`
+    : "";
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -1530,6 +1763,7 @@ export function buildTransactionRecordsReportHtml({
   </style>
 </head>
 <body>
+<div class="quotation-sheet">
 
   <!-- Header -->
   <table class="header-table">
@@ -1539,7 +1773,7 @@ export function buildTransactionRecordsReportHtml({
         <div class="company-name">${escapeHtml(company.name)}</div>
         <div class="company-details">
           ${escapeHtml(company.address)}<br />
-          Phone: ${escapeHtml(company.phone)} &bull; Email: ${escapeHtml(company.email)}${company.gstin ? `<br />\n          <strong>GSTIN:</strong> ${escapeHtml(company.gstin)}` : ""}
+          Phone: ${escapeHtml(company.phone)} &bull; Email: ${escapeHtml(company.email)}${company.website ? ` &bull; Web: ${escapeHtml(company.website)}` : ""}${company.gstin ? `<br />\n          <strong>GSTIN:</strong> ${escapeHtml(company.gstin)}` : ""}
         </div>
       </td>
       <td style="width: 45%; vertical-align: top;" class="header-right">

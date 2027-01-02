@@ -1,10 +1,33 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { io } from "socket.io-client";
+import {
+  FileText,
+  FileEdit,
+  Clock,
+  CheckCircle2,
+  Search,
+  SlidersHorizontal,
+  Plus,
+  Eye,
+  Pencil,
+  Copy,
+  Download,
+  Trash2,
+  Mail,
+} from "lucide-react";
+import { useAuth } from "../context/AuthContext";
+import { useConfig } from "../context/ConfigContext";
+import {
+  getMasterQuotationCompany,
+  getMasterQuotationTerms,
+  validateQuotationBeforePdf,
+} from "../constants/quotationMasterTemplate";
 import { PREDEFINED_ACCESSORIES } from "../constants/predefinedAccessories";
 import api, { SOCKET_URL } from "../services/api";
 import {
   buildQuotationHtml,
+  downloadQuotationPdf,
   formatDate,
   formatINR,
   generateQuotationPdfBlob,
@@ -15,6 +38,7 @@ import {
 import LoadingSpinner from "./LoadingSpinner";
 import DriveImage from "./DriveImage";
 import { openDriveFileAuthenticated } from "../services/pdfHtmlRenderer";
+import SmartQuotationBuilder from "./SmartQuotationBuilder";
 
 const MAX_QUOTATION_FILE_SIZE_MB = 100;
 const MAX_QUOTATION_FILE_SIZE = MAX_QUOTATION_FILE_SIZE_MB * 1024 * 1024;
@@ -317,6 +341,15 @@ export default function QuotationModule({
   basePath = "/quotations",
 }) {
   const navigate = useNavigate();
+  const { user, isSuperAdmin } = useAuth();
+  const { systemSettings } = useConfig();
+  const isSuper = isSuperAdmin || String(user?.role || "").toUpperCase() === "SUPER_ADMIN";
+  const qPerm = user?.permissions?.quotations || user?.permissions?.quotation;
+  const canCreate = isSuper || (typeof qPerm === "object" ? qPerm.create !== false : qPerm !== false);
+  const canEdit = isSuper || (typeof qPerm === "object" ? qPerm.edit !== false : qPerm !== false);
+  const canDelete = isSuper || (typeof qPerm === "object" ? qPerm.delete === true : qPerm === true);
+  const canExport = isSuper || (typeof qPerm === "object" ? qPerm.export !== false : qPerm !== false);
+
   const [searchParams] = useSearchParams();
   const [linkedLeadId, setLinkedLeadId] = useState(searchParams.get("leadId") || "");
   const [linkedCustomerId, setLinkedCustomerId] = useState(searchParams.get("customerId") || "");
@@ -333,6 +366,13 @@ export default function QuotationModule({
   // Filters & Search
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
+  const [showFilters, setShowFilters] = useState(false);
+  const [projectTypeFilter, setProjectTypeFilter] = useState("ALL");
+  const [designerFilter, setDesignerFilter] = useState("ALL");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 10;
 
   // Modals
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -356,6 +396,7 @@ export default function QuotationModule({
   // Form Step in Creator (1: Client/Project, 2: Rooms/Items, 3: Pricing/GST, 4: Milestones/Save)
   const [formStep, setFormStep] = useState(1);
   const [editingQuotationId, setEditingQuotationId] = useState(null);
+  const [builderInitialQuotation, setBuilderInitialQuotation] = useState(null);
 
   // Step 1 Form
   const [clientName, setClientName] = useState("");
@@ -513,9 +554,13 @@ export default function QuotationModule({
   const [gstPercent, setGstPercent] = useState("18");
   const [gstType, setGstType] = useState("AS_PER_ACTUAL");
 
-  // Step 4 Form
+  // Step 5 Form
   const [milestones, setMilestones] = useState(DEFAULT_MILESTONES);
   const [quotationNotes, setQuotationNotes] = useState("");
+  const [estimatedDuration, setEstimatedDuration] = useState("");
+  const [expectedStartDate, setExpectedStartDate] = useState("");
+  const [expectedCompletionDate, setExpectedCompletionDate] = useState("");
+  const [showStepPreviewModal, setShowStepPreviewModal] = useState(false);
 
   // Email Modal Form
   const [emailRecipient, setEmailRecipient] = useState("");
@@ -654,19 +699,57 @@ export default function QuotationModule({
     }
   };
 
-  // Filtered quotations by search query
+  const projectTypeOptions = useMemo(
+    () =>
+      Array.from(
+        new Set(quotations.map((item) => item.projectType).filter(Boolean)),
+      ),
+    [quotations],
+  );
+
+  const designerOptions = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          quotations
+            .map((item) => item.createdBy?.name || item.designerName || item.assignedToName)
+            .filter(Boolean),
+        ),
+      ),
+    [quotations],
+  );
+
+  // Filtered quotations by search query, project type, designer, and date range
   const filteredQuotations = useMemo(() => {
-    if (!searchQuery.trim()) return quotations;
-    const q = searchQuery.toLowerCase();
-    return quotations.filter(
-      (item) =>
-        (item.quotationNumber &&
-          item.quotationNumber.toLowerCase().includes(q)) ||
-        (item.client?.name && item.client.name.toLowerCase().includes(q)) ||
-        (item.projectTitle && item.projectTitle.toLowerCase().includes(q)) ||
-        (item.client?.phone && item.client.phone.includes(q)),
-    );
-  }, [quotations, searchQuery]);
+    const q = searchQuery.trim().toLowerCase();
+    return quotations.filter((item) => {
+      if (q) {
+        const hay = `${item.quotationNumber || ""} ${item.client?.name || ""} ${item.client?.phone || ""} ${item.projectTitle || ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      if (projectTypeFilter !== "ALL" && item.projectType !== projectTypeFilter) {
+        return false;
+      }
+      const designer = item.createdBy?.name || item.designerName || item.assignedToName || "";
+      if (designerFilter !== "ALL" && designer !== designerFilter) {
+        return false;
+      }
+      const rawDate = String(item.quotationDate || item.createdAt || "").slice(0, 10);
+      if (dateFrom && rawDate && rawDate < dateFrom) return false;
+      if (dateTo && rawDate && rawDate > dateTo) return false;
+      return true;
+    });
+  }, [quotations, searchQuery, projectTypeFilter, designerFilter, dateFrom, dateTo]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, statusFilter, projectTypeFilter, designerFilter, dateFrom, dateTo]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredQuotations.length / pageSize));
+  const pagedQuotations = useMemo(
+    () => filteredQuotations.slice((currentPage - 1) * pageSize, currentPage * pageSize),
+    [filteredQuotations, currentPage],
+  );
 
   // Live Pricing Calculation for Modal
   const liveCalc = useMemo(() => {
@@ -748,9 +831,23 @@ export default function QuotationModule({
     );
     const isMilestoneValid = Math.abs(totalMilestonePct - 100) < 0.5;
 
+    const roomSubtotals = items.reduce((accMap, it) => {
+      const rName = it.room || "General Works";
+      const baseAmt = Math.round((it.quantity || 1) * (it.rate || 0));
+      const accTotal = (it.accessories || []).reduce((sum, a) => {
+        if (a.name && it.name && a.name.trim().toLowerCase() === it.name.trim().toLowerCase()) return sum;
+        return sum + (a.cost !== undefined ? Number(a.cost) : (Number(a.qty) || 1) * (Number(a.unitPrice) || 0));
+      }, 0);
+      const expected = baseAmt + accTotal;
+      const effectiveAmt = it.amount !== undefined && Number(it.amount) > expected ? Number(it.amount) : expected;
+      accMap[rName] = (accMap[rName] || 0) + effectiveAmt;
+      return accMap;
+    }, {});
+
     return {
       itemsSubtotal,
       standaloneAccSubtotal,
+      roomSubtotals,
       sub,
       addedSub: addedItemsSub,
       currentDraftAmt,
@@ -939,6 +1036,34 @@ export default function QuotationModule({
       setAccFormUnit("Pcs");
       setAccFormPrice("");
     }
+  };
+
+  const handleDuplicateStandaloneAccessory = (index) => {
+    const src = standaloneAccessories[index];
+    if (!src) return;
+    const copy = {
+      ...src,
+      name: `${src.name || "Accessory"} (Copy)`,
+      images: Array.isArray(src.images) ? [...src.images] : undefined,
+    };
+    const next = [...standaloneAccessories];
+    next.splice(index + 1, 0, copy);
+    setStandaloneAccessories(next);
+  };
+
+  const handleDuplicateScopeItem = (index) => {
+    const src = items[index];
+    if (!src) return;
+    const copy = {
+      ...src,
+      name: `${src.name || "Item"} (Copy)`,
+      specifications: src.specifications ? { ...src.specifications } : {},
+      accessories: Array.isArray(src.accessories) ? src.accessories.map((a) => ({ ...a })) : [],
+      measurements: src.measurements ? { ...src.measurements } : undefined,
+    };
+    const next = [...items];
+    next.splice(index + 1, 0, copy);
+    setItems(next);
   };
 
   const handleAccImageUpload = async (e) => {
@@ -1626,16 +1751,23 @@ export default function QuotationModule({
     setItemRemarks("");
   };
 
-  const handleOpenCreateModal = (existing = null) => {
+  const handleOpenCreateModal = (existing = null, { duplicate = false } = {}) => {
+    setBuilderInitialQuotation(
+      existing
+        ? duplicate
+          ? { ...existing, _id: undefined, quotationNumber: undefined, projectTitle: `${existing.projectTitle || "Interior Works"} (Copy)`, status: "Draft" }
+          : existing
+        : null
+    );
     if (existing) {
-      setEditingQuotationId(existing._id);
+      setEditingQuotationId(duplicate ? null : existing._id);
       setClientName(existing.client?.name || "");
       setClientCompany(existing.client?.company || "");
       setClientPhone(existing.client?.phone || "");
       setClientEmail(existing.client?.email || "");
       setClientAddress(existing.client?.address || "");
       setClientGstin(existing.client?.gstin || "");
-      setProjectTitle(existing.projectTitle || "");
+      setProjectTitle(duplicate ? `${existing.projectTitle || "Interior Works"} (Copy)` : (existing.projectTitle || ""));
       setProjectType(existing.projectType || "Residential Interior");
       setSiteLocation(existing.siteLocation || "");
       const existingItems = existing.items || [];
@@ -1969,6 +2101,9 @@ export default function QuotationModule({
         },
         paymentMilestones: milestones,
         notes: quotationNotes.trim(),
+        preparedByName: user?.name || user?.email || "ARU HOME SOLUTIONS Team",
+        companyDetails: getMasterQuotationCompany(systemSettings),
+        termsAndConditions: getMasterQuotationTerms(systemSettings),
       };
 
       let finalPayload = payloadObj;
@@ -2039,6 +2174,56 @@ export default function QuotationModule({
     } finally {
       setIsActionLoading(false);
     }
+  };
+
+  const handleSafePrintQuotation = (targetQuotation) => {
+    const check = validateQuotationBeforePdf(targetQuotation, quotations);
+    if (!check.valid) {
+      alert(`Cannot generate PDF:\n• ${check.errors.join("\n• ")}`);
+      return;
+    }
+    printQuotation(targetQuotation);
+  };
+
+  const handleSafeDownloadPdf = async (targetQuotation) => {
+    const check = validateQuotationBeforePdf(targetQuotation, quotations);
+    if (!check.valid) {
+      alert(`Cannot download PDF:\n• ${check.errors.join("\n• ")}`);
+      return;
+    }
+    setIsActionLoading(true);
+    try {
+      const res = await downloadQuotationPdf(targetQuotation);
+      if (res?.success) {
+        setSuccess(`Downloaded ${res.filename}`);
+      }
+    } finally {
+      setIsActionLoading(false);
+    }
+  };
+
+  const handleShareWhatsApp = (targetQuotation) => {
+    if (!targetQuotation) return;
+    const rawPhone = String(targetQuotation.client?.phone || targetQuotation.customerPhone || "").replace(/\D/g, "");
+    const phone = rawPhone.length === 10 ? `91${rawPhone}` : rawPhone;
+    const custName = targetQuotation.client?.name || targetQuotation.customerName || "Client";
+    const qNo = targetQuotation.quotationNumber || "Quotation";
+    const proj = targetQuotation.projectTitle || "Interior Project";
+    const total = formatINR(targetQuotation.pricing?.grandTotal ?? targetQuotation.grandTotal ?? 0);
+    const validTill = formatDate(targetQuotation.validUntil);
+    const message = [
+      `Hello ${custName},`,
+      `Please find your ARU Home Solutions Quotation details:`,
+      `• Quotation No: ${qNo}`,
+      `• Project: ${proj}`,
+      `• Estimated Total: ${total}`,
+      `• Valid Until: ${validTill}`,
+      `Thank you for choosing ARU Home Solutions!`,
+    ].join("\n");
+    const url = phone
+      ? `https://wa.me/${phone}?text=${encodeURIComponent(message)}`
+      : `https://wa.me/?text=${encodeURIComponent(message)}`;
+    window.open(url, "_blank", "noopener,noreferrer");
   };
 
   const handleDeleteQuotation = async (id) => {
@@ -2235,6 +2420,26 @@ export default function QuotationModule({
 
   return (
     <LayoutComponent title={title}>
+      {showCreateModal ? (
+        <SmartQuotationBuilder
+          initialQuotation={builderInitialQuotation}
+          nextQuoteNumber={`ARU/Q/${new Date().getFullYear()}/${String(quotations.length + 1).padStart(4, "0")}`}
+          systemSettings={systemSettings}
+          user={user}
+          onCancel={() => {
+            setShowCreateModal(false);
+            if (subRoute !== "list") navigate(basePath);
+          }}
+          onSaved={(savedQ) => {
+            setSuccess(savedQ?.quotationNumber ? `Quotation ${savedQ.quotationNumber} saved successfully!` : "Quotation saved successfully!");
+            setShowCreateModal(false);
+            fetchData();
+            if (subRoute !== "list") navigate(basePath);
+          }}
+          onShareEmail={(qObj) => handleOpenEmailModal(qObj)}
+        />
+      ) : (
+        <>
       {/* Top Tabs */}
       <div style={styles.tabBar}>
         <button
@@ -2275,48 +2480,17 @@ export default function QuotationModule({
       {/* TAB 1: QUOTATIONS */}
       {activeTab === "quotations" && (
         <div>
-          {summary && (
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
-                gap: 12,
-                marginBottom: 20,
-              }}
-            >
-              <div className="card" style={styles.kpiCard}>
-                <div style={styles.kpiLabel}>Total Pipeline Value</div>
-                <div style={styles.kpiVal}>
-                  {formatINR(summary.totalPipelineValue)}
-                </div>
-                <div style={styles.kpiSub}>
-                  {summary.totalQuotations} Total Proposals
-                </div>
-              </div>
-              <div className="card" style={styles.kpiCard}>
-                <div style={styles.kpiLabel}>Approved / Converted</div>
-                <div style={styles.kpiVal}>
-                  {formatINR(summary.approvedValue)}
-                </div>
-                <div style={styles.kpiSub}>
-                  {summary.approvedCount + (summary.convertedCount || 0)}{" "}
-                  Projects
-                </div>
-              </div>
-              <div className="card" style={styles.kpiCard}>
-                <div style={styles.kpiLabel}>Pending Review</div>
-                <div style={styles.kpiVal}>{summary.sentCount || 0}</div>
-                <div style={styles.kpiSub}>In Discussion</div>
-              </div>
-              <div className="card" style={styles.kpiCard}>
-                <div style={styles.kpiLabel}>Work In Progress</div>
-                <div style={styles.kpiVal}>{summary.draftCount || 0}</div>
-                <div style={styles.kpiSub}>Draft Estimates</div>
-              </div>
-            </div>
-          )}
-
-          <div className="card" style={{ padding: 16, marginBottom: 20 }}>
+          {/* Compact Quotation Management Header */}
+          <div
+            className="card"
+            style={{
+              padding: "16px 20px",
+              marginBottom: 16,
+              background: "#FFFFFF",
+              border: "1px solid #E2E8F0",
+              borderRadius: 12,
+            }}
+          >
             <div
               style={{
                 display: "flex",
@@ -2326,21 +2500,57 @@ export default function QuotationModule({
                 gap: 12,
               }}
             >
+              <div>
+                <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: "#0F172A" }}>
+                  Quotation Management
+                </h2>
+                <p style={{ margin: "2px 0 0", fontSize: 12.5, color: "#64748B" }}>
+                  Manage, track and generate customer quotations.
+                </p>
+              </div>
+              <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                <div style={{ position: "relative" }}>
+                  <Search size={14} color="#64748B" style={{ position: "absolute", left: 10, top: 10 }} />
+                  <input
+                    type="text"
+                    placeholder="Search ID, customer, phone..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    style={{ ...styles.searchInput, paddingLeft: 32, minWidth: 230 }}
+                  />
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setShowFilters((p) => !p)}
+                  style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13 }}
+                >
+                  <SlidersHorizontal size={14} /> Filters
+                </button>
+                {canCreate && (
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => handleOpenCreateModal()}
+                    style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 700 }}
+                  >
+                    <Plus size={15} /> Create New Quotation
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {showFilters && (
               <div
                 style={{
-                  display: "flex",
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
                   gap: 10,
-                  alignItems: "center",
-                  flexWrap: "wrap",
+                  marginTop: 14,
+                  paddingTop: 14,
+                  borderTop: "1px solid #F1F5F9",
                 }}
               >
-                <input
-                  type="text"
-                  placeholder="Search quotation #, client, project..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  style={styles.searchInput}
-                />
                 <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
@@ -2351,22 +2561,138 @@ export default function QuotationModule({
                   <option value="Sent">Sent</option>
                   <option value="Under Discussion">Under Discussion</option>
                   <option value="Approved">Approved</option>
-                  <option value="Converted to Project">
-                    Converted to Project
-                  </option>
+                  <option value="Converted to Project">Converted to Project</option>
                   <option value="Rejected">Rejected</option>
                   <option value="Expired">Expired</option>
                 </select>
+                <select
+                  value={projectTypeFilter}
+                  onChange={(e) => setProjectTypeFilter(e.target.value)}
+                  style={styles.selectInput}
+                >
+                  <option value="ALL">All Project Types</option>
+                  {projectTypeOptions.map((pt) => (
+                    <option key={pt} value={pt}>{pt}</option>
+                  ))}
+                </select>
+                <select
+                  value={designerFilter}
+                  onChange={(e) => setDesignerFilter(e.target.value)}
+                  style={styles.selectInput}
+                >
+                  <option value="ALL">All Designers</option>
+                  {designerOptions.map((d) => (
+                    <option key={d} value={d}>{d}</option>
+                  ))}
+                </select>
+                <input
+                  type="date"
+                  value={dateFrom}
+                  onChange={(e) => setDateFrom(e.target.value)}
+                  style={styles.selectInput}
+                  title="From Date"
+                />
+                <input
+                  type="date"
+                  value={dateTo}
+                  onChange={(e) => setDateTo(e.target.value)}
+                  style={styles.selectInput}
+                  title="To Date"
+                />
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => {
+                    setStatusFilter("ALL");
+                    setProjectTypeFilter("ALL");
+                    setDesignerFilter("ALL");
+                    setDateFrom("");
+                    setDateTo("");
+                    setSearchQuery("");
+                  }}
+                >
+                  Clear Filters
+                </button>
               </div>
+            )}
+          </div>
 
-              <button
-                className="btn btn-primary"
-                onClick={() => handleOpenCreateModal()}
-                style={{ fontSize: 13, fontWeight: 700 }}
+          {/* 4 Minimal Dashboard Summary Cards */}
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
+              gap: 14,
+              marginBottom: 16,
+            }}
+          >
+            {[
+              {
+                label: "Total Quotations",
+                count: summary?.totalQuotations ?? quotations.length,
+                Icon: FileText,
+              },
+              {
+                label: "Draft Quotations",
+                count:
+                  summary?.draftCount ??
+                  quotations.filter((q) => (q.status || "Draft") === "Draft").length,
+                Icon: FileEdit,
+              },
+              {
+                label: "Pending Approval",
+                count:
+                  (summary?.sentCount ??
+                    quotations.filter((q) =>
+                      ["Sent", "Under Discussion", "Pending Approval"].includes(q.status),
+                    ).length),
+                Icon: Clock,
+              },
+              {
+                label: "Approved Quotations",
+                count:
+                  (summary?.approvedCount ?? 0) + (summary?.convertedCount ?? 0) ||
+                  quotations.filter((q) =>
+                    ["Approved", "Converted to Project", "Accepted"].includes(q.status),
+                  ).length,
+                Icon: CheckCircle2,
+              },
+            ].map(({ label, count, Icon }) => (
+              <div
+                key={label}
+                style={{
+                  background: "#FFFFFF",
+                  border: "1px solid #E2E8F0",
+                  borderRadius: 12,
+                  padding: "16px 18px",
+                  boxShadow: "0 1px 4px rgba(15, 23, 42, 0.04)",
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                }}
               >
-                ➕ Create Quotation
-              </button>
-            </div>
+                <div>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: "#64748B", marginBottom: 4 }}>
+                    {label}
+                  </div>
+                  <div style={{ fontSize: 22, fontWeight: 800, color: "#0F172A" }}>{count}</div>
+                </div>
+                <div
+                  style={{
+                    width: 38,
+                    height: 38,
+                    borderRadius: 10,
+                    background: "#F8FAFC",
+                    border: "1px solid #E2E8F0",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Icon size={18} color="#334155" />
+                </div>
+              </div>
+            ))}
           </div>
 
           {loading ? (
@@ -2374,67 +2700,104 @@ export default function QuotationModule({
           ) : filteredQuotations.length === 0 ? (
             <div
               className="card"
-              style={{ padding: 40, textAlign: "center", color: "#64748b" }}
+              style={{
+                padding: 40,
+                textAlign: "center",
+                color: "#64748B",
+                background: "#FFFFFF",
+                border: "1px solid #E2E8F0",
+                borderRadius: 12,
+              }}
             >
-              No quotations found. Click <strong>+ Create Quotation</strong> to
+              No quotations found. Click <strong>Create New Quotation</strong> to
               generate an interior proposal.
             </div>
           ) : (
-            <div className="card" style={{ overflowX: "auto" }}>
+            <div
+              className="card"
+              style={{
+                overflowX: "auto",
+                background: "#FFFFFF",
+                border: "1px solid #E2E8F0",
+                borderRadius: 12,
+              }}
+            >
               <table style={styles.table}>
                 <thead>
                   <tr style={styles.thRow}>
-                    <th>Quotation #</th>
-                    <th>Client &amp; Contact</th>
-                    <th>Project &amp; Location</th>
-                    <th>Items</th>
-                    <th>Grand Total (Inc GST)</th>
+                    <th>Quotation ID</th>
+                    <th>Customer Name</th>
+                    <th>Contact Number</th>
+                    <th>Project Type</th>
+                    <th>Designer / Assigned</th>
+                    <th>Quotation Date</th>
+                    <th>Total Amount</th>
                     <th>Status</th>
-                    <th>Date</th>
                     <th style={{ textAlign: "right" }}>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredQuotations.map((q) => {
+                  {pagedQuotations.map((q) => {
                     const grandTotal =
                       q.pricing?.grandTotal || q.grandTotal || 0;
+                    const statusText = q.status || "Draft";
+                    const statusBg =
+                      statusText === "Approved" || statusText === "Converted to Project"
+                        ? "#DCFCE7"
+                        : statusText === "Rejected" || statusText === "Expired"
+                          ? "#FEE2E2"
+                          : statusText === "Sent" || statusText === "Under Discussion"
+                            ? "#FEF3C7"
+                            : "#F1F5F9";
+                    const statusFg =
+                      statusText === "Approved" || statusText === "Converted to Project"
+                        ? "#166534"
+                        : statusText === "Rejected" || statusText === "Expired"
+                          ? "#991B1B"
+                          : statusText === "Sent" || statusText === "Under Discussion"
+                            ? "#92400E"
+                            : "#334155";
                     return (
                       <tr key={q._id} style={styles.trRow}>
-                        <td style={{ fontWeight: 700, color: "#0f172a" }}>
+                        <td style={{ fontWeight: 700, color: "#0F172A", whiteSpace: "nowrap" }}>
                           {q.quotationNumber}
                           {q.revision > 0 && (
                             <span style={styles.revBadge}>v{q.revision}</span>
                           )}
                         </td>
-                        <td>
-                          <div style={{ fontWeight: 600, color: "#0f172a" }}>
-                            {q.client?.name || "Homeowner"}
-                          </div>
-                          <div style={{ fontSize: 11, color: "#64748b" }}>
-                            📞 {q.client?.phone || "—"}
-                          </div>
+                        <td style={{ fontWeight: 600, color: "#0F172A" }}>
+                          {q.client?.name || "Homeowner"}
                         </td>
-                        <td>
-                          <div style={{ fontWeight: 600, color: "#0f172a" }}>
-                            {q.projectTitle || "Interior Works"}
-                          </div>
-                          <div style={{ fontSize: 11, color: "#64748b" }}>
-                            📍 {q.siteLocation || q.client?.address || "—"}
-                          </div>
+                        <td style={{ fontSize: 12.5, color: "#475569", whiteSpace: "nowrap" }}>
+                          {q.client?.phone || "—"}
                         </td>
-                        <td style={{ color: "#334155" }}>
-                          {q.items?.length || 0} items
+                        <td style={{ fontSize: 12.5, color: "#334155" }}>
+                          {q.projectType || q.projectTitle || "Interior Works"}
                         </td>
-                        <td style={{ fontWeight: 700, color: "#0f172a" }}>
+                        <td style={{ fontSize: 12.5, color: "#475569" }}>
+                          {q.createdBy?.name || q.designerName || q.assignedToName || "—"}
+                        </td>
+                        <td style={{ fontSize: 12.5, color: "#475569", whiteSpace: "nowrap" }}>
+                          {formatDate(q.quotationDate || q.createdAt)}
+                        </td>
+                        <td style={{ fontWeight: 700, color: "#0F172A", whiteSpace: "nowrap" }}>
                           {formatINR(grandTotal)}
                         </td>
                         <td>
-                          <span style={styles.badgeStatus}>
-                            {q.status || "Draft"}
+                          <span
+                            style={{
+                              ...styles.badgeStatus,
+                              background: statusBg,
+                              color: statusFg,
+                              padding: "4px 10px",
+                              borderRadius: 999,
+                              fontSize: 11.5,
+                              fontWeight: 700,
+                              whiteSpace: "nowrap",
+                            }}
+                          >
+                            {statusText}
                           </span>
-                        </td>
-                        <td style={{ fontSize: 12, color: "#475569" }}>
-                          {formatDate(q.quotationDate || q.createdAt)}
                         </td>
                         <td style={{ textAlign: "right" }}>
                           <div
@@ -2445,6 +2808,7 @@ export default function QuotationModule({
                             }}
                           >
                             <button
+                              type="button"
                               title="View Details"
                               className="btn btn-secondary"
                               style={styles.iconBtn}
@@ -2453,40 +2817,61 @@ export default function QuotationModule({
                                 setShowDetailModal(true);
                               }}
                             >
-                              👁️
+                              <Eye size={14} />
                             </button>
+                            {canEdit && (
+                              <button
+                                type="button"
+                                title="Edit Quotation"
+                                className="btn btn-secondary"
+                                style={styles.iconBtn}
+                                onClick={() => handleOpenCreateModal(q)}
+                              >
+                                <Pencil size={14} />
+                              </button>
+                            )}
+                            {canCreate && (
+                              <button
+                                type="button"
+                                title="Duplicate Quotation"
+                                className="btn btn-secondary"
+                                style={styles.iconBtn}
+                                onClick={() => handleOpenCreateModal(q, { duplicate: true })}
+                              >
+                                <Copy size={14} />
+                              </button>
+                            )}
+                            {canExport && (
+                              <button
+                                type="button"
+                                title="Download PDF"
+                                className="btn btn-secondary"
+                                style={styles.iconBtn}
+                                onClick={() => handleSafeDownloadPdf(q)}
+                              >
+                                <Download size={14} />
+                              </button>
+                            )}
                             <button
-                              title="Print / Download PDF"
-                              className="btn btn-secondary"
-                              style={styles.iconBtn}
-                              onClick={() => printQuotation(q)}
-                            >
-                              📄
-                            </button>
-                            <button
+                              type="button"
                               title="Email to Client"
                               className="btn btn-secondary"
                               style={styles.iconBtn}
                               onClick={() => handleOpenEmailModal(q)}
                             >
-                              ✉️
+                              <Mail size={14} />
                             </button>
-                            <button
-                              title="Edit Quotation"
-                              className="btn btn-secondary"
-                              style={styles.iconBtn}
-                              onClick={() => handleOpenCreateModal(q)}
-                            >
-                              ✏️
-                            </button>
-                            <button
-                              title="Delete Quotation"
-                              className="btn btn-secondary"
-                              style={{ ...styles.iconBtn, color: "#dc2626" }}
-                              onClick={() => handleDeleteQuotation(q._id)}
-                            >
-                              🗑️
-                            </button>
+                            {canDelete && (
+                              <button
+                                type="button"
+                                title="Delete Quotation"
+                                className="btn btn-secondary"
+                                style={{ ...styles.iconBtn, color: "#DC2626" }}
+                                onClick={() => handleDeleteQuotation(q._id)}
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -2494,6 +2879,42 @@ export default function QuotationModule({
                   })}
                 </tbody>
               </table>
+
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  padding: "12px 16px",
+                  borderTop: "1px solid #F1F5F9",
+                  fontSize: 12.5,
+                  color: "#64748B",
+                }}
+              >
+                <span>
+                  Showing {(currentPage - 1) * pageSize + 1}–
+                  {Math.min(currentPage * pageSize, filteredQuotations.length)} of{" "}
+                  {filteredQuotations.length}
+                </span>
+                <div style={{ display: "flex", gap: 6 }}>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={currentPage <= 1}
+                    onClick={() => setCurrentPage((p) => p - 1)}
+                  >
+                    Prev
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={currentPage >= totalPages}
+                    onClick={() => setCurrentPage((p) => p + 1)}
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
             </div>
           )}
         </div>
@@ -2693,2790 +3114,85 @@ export default function QuotationModule({
         </div>
       )}
 
-      {/* MODAL: CREATE / EDIT QUOTATION (WIZARD) */}
-      {showCreateModal && (
+              </>
+      )}
+
+      {/* LIVE MASTER QUOTATION PREVIEW MODAL (FROM STEP 5) */}
+      {showStepPreviewModal && (
         <div style={styles.modalBackdrop}>
-          <div style={{ ...styles.modalCard, maxWidth: 850 }}>
+          <div style={{ ...styles.modalCard, maxWidth: 920, width: "95%" }}>
             <div style={styles.modalHeader}>
-              <h3
-                style={{
-                  margin: 0,
-                  fontSize: 18,
-                  fontWeight: 700,
-                  color: "#0f172a",
-                }}
-              >
-                {editingQuotationId
-                  ? "Revise Interior Quotation"
-                  : "ARU HOME SOLUTIONS  Quotation Proposal"}
+              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: "#0f172a" }}>
+                Master Common Quotation Preview
               </h3>
               <button
-                onClick={() => {
-                  setShowCreateModal(false);
-                  if (subRoute !== "list") navigate(basePath);
-                }}
+                type="button"
                 style={styles.closeBtn}
+                onClick={() => setShowStepPreviewModal(false)}
               >
                 ✕
               </button>
             </div>
-
-            <div style={styles.wizardTabs}>
-              {[
-                { num: 1, label: "1. Client & Project" },
-                { num: 2, label: "2. Scope & Room Items" },
-                { num: 3, label: "3. Accessories" },
-                { num: 4, label: "4. Pricing & Taxes" },
-                { num: 5, label: "5. Milestones & Save" },
-              ].map((s) => (
-                <button
-                  key={s.num}
-                  style={
-                    formStep === s.num
-                      ? styles.wizardTabActive
-                      : styles.wizardTab
-                  }
-                  onClick={() => setFormStep(s.num)}
-                >
-                  {s.label}
-                </button>
-              ))}
+            <div style={{ marginTop: 12, border: "1px solid #cbd5e1", borderRadius: 8, overflow: "hidden", height: "68vh" }}>
+              <iframe
+                title="Quotation Master Preview"
+                style={{ width: "100%", height: "100%", border: "none", background: "#fff" }}
+                srcDoc={buildQuotationHtml({
+                  quotationNumber: editingQuotationId ? "DRAFT-PREVIEW" : "NEW-PREVIEW",
+                  quotationDate: new Date().toISOString(),
+                  client: {
+                    name: clientName || "Valued Client",
+                    company: clientCompany,
+                    phone: clientPhone,
+                    email: clientEmail,
+                    address: clientAddress,
+                    gstin: clientGstin,
+                  },
+                  projectTitle: projectTitle || "Interior Proposal",
+                  projectType,
+                  siteLocation: siteLocation || clientAddress,
+                  items,
+                  standaloneAccessories,
+                  pricing: {
+                    subtotal: liveCalc.sub,
+                    handlingFeePercent: parseFloat(handlingPercent) || 0,
+                    handlingFeeAmount: liveCalc.handlingFee,
+                    designFeePercent: parseFloat(designPercent) || 0,
+                    designFeeAmount: liveCalc.designFee,
+                    transportCharges: liveCalc.transportAmt,
+                    discountType,
+                    discountValue: parseFloat(discountValue) || 0,
+                    discountAmount: liveCalc.discountAmt,
+                    taxableAmount: liveCalc.taxable,
+                    gstPercent: parseFloat(gstPercent) || 18,
+                    gstType,
+                    gstAmount: liveCalc.gstAmt,
+                    grandTotal: liveCalc.grandTotal,
+                  },
+                  paymentMilestones: milestones,
+                  notes: [
+                    quotationNotes.trim(),
+                    estimatedDuration ? `Estimated Duration: ${estimatedDuration}` : "",
+                    expectedStartDate ? `Expected Start: ${expectedStartDate}` : "",
+                    expectedCompletionDate ? `Expected Completion: ${expectedCompletionDate}` : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" | "),
+                  preparedByName: user?.name || user?.email || "ARU HOME SOLUTIONS Team",
+                  companyDetails: getMasterQuotationCompany(systemSettings),
+                  termsAndConditions: getMasterQuotationTerms(systemSettings),
+                })}
+              />
             </div>
-
-            <form onSubmit={handleSaveQuotation} style={{ marginTop: 16 }}>
-              {/* STEP 1: CLIENT & PROJECT */}
-              {formStep === 1 && (
-                <div>
-                  <h4
-                    style={{
-                      fontSize: 14,
-                      fontWeight: 700,
-                      color: "#0f172a",
-                      marginBottom: 10,
-                    }}
-                  >
-                    Client Details
-                  </h4>
-                  <div
-                    style={{
-                      display: "grid",
-                      gridTemplateColumns: "1fr 1fr 1fr",
-                      gap: 12,
-                      marginBottom: 12,
-                    }}
-                  >
-                    <div>
-                      <label style={styles.label}>Client Name *</label>
-                      <input
-                        type="text"
-                        required
-                        value={clientName}
-                        onChange={(e) => setClientName(e.target.value)}
-                        style={styles.formInput}
-                        placeholder="e.g. Rahul Sharma"
-                      />
-                    </div>
-                    <div>
-                      <label style={styles.label}>
-                        Company Name (Optional)
-                      </label>
-                      <input
-                        type="text"
-                        value={clientCompany}
-                        onChange={(e) => setClientCompany(e.target.value)}
-                        style={styles.formInput}
-                        placeholder="e.g. Sharma Properties"
-                      />
-                    </div>
-                    <div>
-                      <label style={styles.label}>Phone Number</label>
-                      <input
-                        type="text"
-                        value={clientPhone}
-                        onChange={(e) => setClientPhone(e.target.value)}
-                        style={styles.formInput}
-                        placeholder="+91 98765 43210"
-                      />
-                    </div>
-                  </div>
-
-                  <div
-                    style={{
-                      display: "grid",
-                      gridTemplateColumns: "1fr 1fr 1fr",
-                      gap: 12,
-                      marginBottom: 16,
-                    }}
-                  >
-                    <div>
-                      <label style={styles.label}>Email Address</label>
-                      <input
-                        type="email"
-                        value={clientEmail}
-                        onChange={(e) => setClientEmail(e.target.value)}
-                        style={styles.formInput}
-                        placeholder="client@example.com"
-                      />
-                    </div>
-                    <div>
-                      <label style={styles.label}>Site / Project Address</label>
-                      <input
-                        type="text"
-                        value={clientAddress}
-                        onChange={(e) => setClientAddress(e.target.value)}
-                        style={styles.formInput}
-                        placeholder="e.g. Flat 402, Lotus Heights"
-                      />
-                    </div>
-                    <div>
-                      <label style={styles.label}>
-                        Client GSTIN (Optional)
-                      </label>
-                      <input
-                        type="text"
-                        value={clientGstin}
-                        onChange={(e) => setClientGstin(e.target.value)}
-                        style={styles.formInput}
-                        placeholder="07AAAAA0000A1Z5"
-                      />
-                    </div>
-                  </div>
-
-                  <h4
-                    style={{
-                      fontSize: 14,
-                      fontWeight: 700,
-                      color: "#0f172a",
-                      marginBottom: 10,
-                      marginTop: 16,
-                    }}
-                  >
-                    Project Parameters
-                  </h4>
-                  <div
-                    style={{
-                      display: "grid",
-                      gridTemplateColumns: "1fr 1fr 1fr",
-                      gap: 12,
-                    }}
-                  >
-                    <div>
-                      <label style={styles.label}>Project Title</label>
-                      <input
-                        type="text"
-                        value={projectTitle}
-                        onChange={(e) => setProjectTitle(e.target.value)}
-                        style={styles.formInput}
-                        placeholder="3BHK Luxury Interior Execution"
-                      />
-                    </div>
-                    <div>
-                      <label style={styles.label}>Project Type</label>
-                      <input
-                        type="text"
-                        value={projectType}
-                        onChange={(e) => setProjectType(e.target.value)}
-                        style={styles.formInput}
-                        placeholder="Residential / Commercial"
-                      />
-                      <div style={{ display: "flex", gap: 4, flexWrap: "wrap", marginTop: 4 }}>
-                        {[
-                          "Residential",
-                          "Commercial",
-                          "Interior",
-                          "Modular Kitchen",
-                          "Modular Wardrobe",
-                          "Wardrobe/Kitchen",
-                          "Modular Work",
-                          "Architecture",
-                          "Renovation",
-                        ].map((pt) => (
-                          <button
-                            key={pt}
-                            type="button"
-                            onClick={() => setProjectType(pt)}
-                            style={{
-                              padding: "2px 8px",
-                              fontSize: 10,
-                              borderRadius: 4,
-                              border: "1px solid #cbd5e1",
-                              background: projectType === pt ? "#0f172a" : "#f8fafc",
-                              color: projectType === pt ? "#ffffff" : "#475569",
-                              cursor: "pointer",
-                              fontWeight: projectType === pt ? 600 : 400,
-                            }}
-                          >
-                            {pt}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    <div>
-                      <label style={styles.label}>Site Location / City</label>
-                      <input
-                        type="text"
-                        value={siteLocation}
-                        onChange={(e) => setSiteLocation(e.target.value)}
-                        style={styles.formInput}
-                        placeholder="Gurugram / Delhi / Noida"
-                      />
-                    </div>
-                  </div>
-
-                  <div
-                    style={{
-                      display: "flex",
-                      justifyContent: "flex-end",
-                      marginTop: 20,
-                    }}
-                  >
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      onClick={() => setFormStep(2)}
-                    >
-                      Next: Add Scope Items →
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* STEP 2: ROOMS & SCOPE ITEMS */}
-              {formStep === 2 && (
-                <div>
-                  <div style={{ marginBottom: 12 }}>
-                    <label style={styles.label}>
-                      1. Select Room / Category:
-                    </label>
-                    <div
-                      style={{
-                        display: "flex",
-                        gap: 6,
-                        flexWrap: "wrap",
-                        marginTop: 4,
-                      }}
-                    >
-                      {roomCategories.map((r) => (
-                        <button
-                          key={r}
-                          type="button"
-                          onClick={() => handleSelectRoom(r)}
-                          style={
-                            selectedRoom === r
-                              ? styles.roomBtnActive
-                              : styles.roomBtn
-                          }
-                        >
-                          {r}
-                        </button>
-                      ))}
-                    </div>
-
-                    {showCustomCategoryInput && (
-                      <div
-                        style={{
-                          display: "flex",
-                          gap: 8,
-                          marginTop: 8,
-                          maxWidth: 400,
-                        }}
-                      >
-                        <input
-                          type="text"
-                          placeholder="Enter Custom Category Name"
-                          value={customCategoryName}
-                          onChange={(e) =>
-                            setCustomCategoryName(e.target.value)
-                          }
-                          style={styles.formInput}
-                          autoFocus
-                        />
-                        <button
-                          type="button"
-                          className="btn btn-primary"
-                          onClick={handleConfirmCustomRoom}
-                          style={{
-                            padding: "4px 12px",
-                            fontSize: 12,
-                            whiteSpace: "nowrap",
-                          }}
-                        >
-                          Add Category
-                        </button>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* SUB-ITEM / ITEM NAME SELECTION */}
-                  <div
-                    style={{
-                      marginBottom: 14,
-                      background: "#ffffff",
-                      padding: 12,
-                      borderRadius: 8,
-                      border: "1px solid #cbd5e1",
-                    }}
-                  >
-                    <label
-                      style={{
-                        ...styles.label,
-                        color: "#0f172a",
-                        fontWeight: 700,
-                      }}
-                    >
-                      2. Select Item Name for{" "}
-                      <span style={{ color: "#A77B16" }}>{selectedRoom}</span>:
-                    </label>
-                    <div
-                      style={{
-                        display: "flex",
-                        gap: 6,
-                        flexWrap: "wrap",
-                        marginTop: 6,
-                      }}
-                    >
-                      {(
-                        subItemMap[selectedRoom] ||
-                        DEFAULT_CATEGORY_SUB_ITEMS[selectedRoom] || [
-                          "+ Add More",
-                        ]
-                      ).map((sub) => (
-                        <button
-                          key={sub}
-                          type="button"
-                          onClick={() => handleSelectSubItem(sub)}
-                          style={
-                            itemName === sub
-                              ? styles.subItemBtnActive
-                              : sub === "+ Add More"
-                                ? styles.subItemAddMoreBtn
-                                : styles.subItemBtn
-                          }
-                        >
-                          {sub}
-                        </button>
-                      ))}
-                    </div>
-
-                    {showCustomSubItemInput && (
-                      <div
-                        style={{
-                          display: "flex",
-                          gap: 8,
-                          marginTop: 10,
-                          maxWidth: 500,
-                        }}
-                      >
-                        <input
-                          type="text"
-                          placeholder={`Type custom item name for ${selectedRoom}...`}
-                          value={customSubItemName}
-                          onChange={(e) => {
-                            setCustomSubItemName(e.target.value);
-                            if (e.target.value.trim()) {
-                              setItemName(e.target.value);
-                            }
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") {
-                              e.preventDefault();
-                              handleConfirmCustomSubItem();
-                            }
-                          }}
-                          style={styles.formInput}
-                          autoFocus
-                        />
-                        <button
-                          type="button"
-                          className="btn btn-primary"
-                          onClick={() => handleConfirmCustomSubItem()}
-                          style={{
-                            padding: "4px 14px",
-                            fontSize: 12,
-                            whiteSpace: "nowrap",
-                          }}
-                        >
-                          + Add Option
-                        </button>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Composer Card */}
-                  <div
-                    style={{
-                      background: "#f8fafc",
-                      padding: 14,
-                      borderRadius: 8,
-                      border: "1px solid #cbd5e1",
-                      marginBottom: 16,
-                    }}
-                  >
-                    <h4
-                      style={{
-                        margin: 0,
-                        fontSize: 13,
-                        fontWeight: 700,
-                        color: "#0f172a",
-                        marginBottom: 8,
-                      }}
-                    >
-                      Configure Details for{" "}
-                      <span style={{ color: "#A77B16" }}>
-                        {itemName || selectedRoom}
-                      </span>
-                    </h4>
-
-                    <div
-                      style={{
-                        display: "grid",
-                        gridTemplateColumns: "1fr 1fr",
-                        gap: 10,
-                        marginBottom: 8,
-                      }}
-                    >
-                      <div>
-                        <label style={styles.label}>Item Name *</label>
-                        <input
-                          type="text"
-                          value={itemName}
-                          onChange={(e) => setItemName(e.target.value)}
-                          onBlur={(e) => {
-                            if (e.target.value.trim()) {
-                              autoAddSubItemOption(
-                                selectedRoom,
-                                e.target.value.trim(),
-                              );
-                            }
-                          }}
-                          style={styles.formInput}
-                          placeholder="Type custom item name or select an option above..."
-                        />
-                      </div>
-                      <div>
-                        <label style={styles.label}>Description</label>
-                        <input
-                          type="text"
-                          value={itemDesc}
-                          onChange={(e) => setItemDesc(e.target.value)}
-                          style={styles.formInput}
-                          placeholder="e.g. Marine ply carcass with acrylic shutter"
-                        />
-                      </div>
-                    </div>
-
-                    {/* Description Option Chips */}
-                    <div style={{ marginBottom: 10 }}>
-                      <label
-                        style={{
-                          ...styles.label,
-                          fontSize: 11,
-                          color: "#64748b",
-                        }}
-                      >
-                        Select Description Preset / Add Custom Option:
-                      </label>
-                      <div
-                        style={{
-                          display: "flex",
-                          gap: 6,
-                          flexWrap: "wrap",
-                          marginTop: 2,
-                        }}
-                      >
-                        {descriptionOptions.map((desc) => (
-                          <button
-                            key={desc}
-                            type="button"
-                            onClick={() => handleSelectDescription(desc)}
-                            style={
-                              itemDesc === desc
-                                ? styles.subItemBtnActive
-                                : desc === "+ Add More"
-                                  ? styles.subItemAddMoreBtn
-                                  : styles.subItemBtn
-                            }
-                          >
-                            {desc}
-                          </button>
-                        ))}
-                      </div>
-
-                      {showCustomDescriptionInput && (
-                        <div
-                          style={{
-                            display: "flex",
-                            gap: 8,
-                            marginTop: 8,
-                            maxWidth: 450,
-                          }}
-                        >
-                          <input
-                            type="text"
-                            placeholder="Type custom description option..."
-                            value={customDescriptionText}
-                            onChange={(e) => {
-                              setCustomDescriptionText(e.target.value);
-                              if (e.target.value.trim()) {
-                                setItemDesc(e.target.value);
-                              }
-                            }}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter") {
-                                e.preventDefault();
-                                handleConfirmCustomDescription();
-                              }
-                            }}
-                            style={styles.formInput}
-                            autoFocus
-                          />
-                          <button
-                            type="button"
-                            className="btn btn-primary"
-                            onClick={() => handleConfirmCustomDescription()}
-                            style={{
-                              padding: "4px 12px",
-                              fontSize: 12,
-                              whiteSpace: "nowrap",
-                            }}
-                          >
-                            + Add Option
-                          </button>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Unit Pills Selection */}
-                    <div style={{ marginBottom: 10 }}>
-                      <label style={styles.label}>
-                        Select Unit / Measurement Type:
-                      </label>
-                      <div
-                        style={{
-                          display: "flex",
-                          gap: 6,
-                          flexWrap: "wrap",
-                          marginTop: 2,
-                        }}
-                      >
-                        {unitOptions.map((u) => (
-                          <button
-                            key={u}
-                            type="button"
-                            onClick={() => handleSelectUnit(u)}
-                            style={
-                              itemUnit === u
-                                ? styles.subItemBtnActive
-                                : u === "+ Add More"
-                                  ? styles.subItemAddMoreBtn
-                                  : styles.subItemBtn
-                            }
-                          >
-                            {u}
-                          </button>
-                        ))}
-                      </div>
-
-                      {showCustomUnitInput && (
-                        <div
-                          style={{
-                            display: "flex",
-                            gap: 8,
-                            marginTop: 8,
-                            maxWidth: 350,
-                          }}
-                        >
-                          <input
-                            type="text"
-                            placeholder="Enter custom unit (e.g. Rft, Sets, Meter)..."
-                            value={customUnitName}
-                            onChange={(e) => {
-                              setCustomUnitName(e.target.value);
-                              if (e.target.value.trim()) {
-                                setItemUnit(e.target.value);
-                              }
-                            }}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter") {
-                                e.preventDefault();
-                                handleConfirmCustomUnit();
-                              }
-                            }}
-                            style={styles.formInput}
-                            autoFocus
-                          />
-                          <button
-                            type="button"
-                            className="btn btn-primary"
-                            onClick={() => handleConfirmCustomUnit()}
-                            style={{
-                              padding: "4px 12px",
-                              fontSize: 12,
-                              whiteSpace: "nowrap",
-                            }}
-                          >
-                            + Add Unit
-                          </button>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Merged Size & Rate Inputs */}
-                    <div
-                      style={{
-                        display: "grid",
-                        gridTemplateColumns: "1fr 1fr 1fr",
-                        gap: 10,
-                        marginBottom: 10,
-                        alignItems: "center",
-                      }}
-                    >
-                      <div>
-                        <label style={styles.label}>
-                          Size ({itemUnit || "Sq Ft"}) *
-                        </label>
-                        <input
-                          type="number"
-                          value={itemSize}
-                          onChange={(e) => setItemSize(e.target.value)}
-                          style={styles.formInput}
-                          placeholder="e.g. 120"
-                        />
-                      </div>
-                      <div>
-                        <label style={styles.label}>Rate (₹) *</label>
-                        <input
-                          type="number"
-                          value={itemRate}
-                          onChange={(e) => setItemRate(e.target.value)}
-                          style={styles.formInput}
-                          placeholder="e.g. 1550"
-                        />
-                      </div>
-                      <div
-                        style={{
-                          textAlign: "right",
-                          fontWeight: 700,
-                          fontSize: 13,
-                          color: "#0f172a",
-                          paddingTop: 16,
-                        }}
-                      >
-                        Amt:{" "}
-                        {formatINR(
-                          Math.round(
-                            (parseFloat(itemSize) > 0
-                              ? parseFloat(itemSize)
-                              : itemRate
-                                ? 1
-                                : 0) * (parseFloat(itemRate) || 0),
-                          ) +
-                            itemAccessories.reduce(
-                              (sum, a) =>
-                                sum +
-                                (a.cost !== undefined
-                                  ? Number(a.cost)
-                                  : (Number(a.qty) || 1) *
-                                    (Number(a.unitPrice) || 0)),
-                              0,
-                            ),
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Material Specifications */}
-                    <div
-                      style={{
-                        marginBottom: 12,
-                        background: "#ffffff",
-                        padding: 10,
-                        borderRadius: 6,
-                        border: "1px solid #cbd5e1",
-                      }}
-                    >
-                      <label
-                        style={{
-                          ...styles.label,
-                          fontWeight: 700,
-                          color: "#0f172a",
-                        }}
-                      >
-                        Select Core Material:
-                      </label>
-                      <div
-                        style={{
-                          display: "flex",
-                          gap: 6,
-                          flexWrap: "wrap",
-                          marginTop: 4,
-                        }}
-                      >
-                        {materialOptions.map((m) => (
-                          <button
-                            key={m}
-                            type="button"
-                            onClick={() => handleSelectMaterial(m)}
-                            style={
-                              specCarcass === m
-                                ? styles.subItemBtnActive
-                                : m === "+ Add More"
-                                  ? styles.subItemAddMoreBtn
-                                  : styles.subItemBtn
-                            }
-                          >
-                            {m}
-                          </button>
-                        ))}
-                      </div>
-
-                      {showCustomMaterialInput && (
-                        <div
-                          style={{
-                            display: "flex",
-                            gap: 8,
-                            marginTop: 8,
-                            maxWidth: 450,
-                          }}
-                        >
-                          <input
-                            type="text"
-                            placeholder="Type custom material (e.g. Commercial Ply)..."
-                            value={customMaterialName}
-                            onChange={(e) => {
-                              setCustomMaterialName(e.target.value);
-                              if (e.target.value.trim()) {
-                                setSpecCarcass(e.target.value);
-                              }
-                            }}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter") {
-                                e.preventDefault();
-                                handleConfirmCustomMaterial();
-                              }
-                            }}
-                            style={styles.formInput}
-                            autoFocus
-                          />
-                          <button
-                            type="button"
-                            className="btn btn-primary"
-                            onClick={() => handleConfirmCustomMaterial()}
-                            style={{
-                              padding: "4px 12px",
-                              fontSize: 12,
-                              whiteSpace: "nowrap",
-                            }}
-                          >
-                            + Add Material
-                          </button>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Hardware Specifications */}
-                    <div
-                      style={{
-                        marginBottom: 12,
-                        background: "#ffffff",
-                        padding: 10,
-                        borderRadius: 6,
-                        border: "1px solid #cbd5e1",
-                      }}
-                    >
-                      <label
-                        style={{
-                          ...styles.label,
-                          fontWeight: 700,
-                          color: "#0f172a",
-                        }}
-                      >
-                        Select Hardware Option:
-                      </label>
-                      <div
-                        style={{
-                          display: "flex",
-                          gap: 6,
-                          flexWrap: "wrap",
-                          marginTop: 4,
-                        }}
-                      >
-                        {hardwareOptions.map((h) => (
-                          <button
-                            key={h}
-                            type="button"
-                            onClick={() => handleSelectHardware(h)}
-                            style={
-                              specHardware === h
-                                ? styles.subItemBtnActive
-                                : h === "+ Add More"
-                                  ? styles.subItemAddMoreBtn
-                                  : styles.subItemBtn
-                            }
-                          >
-                            {h}
-                          </button>
-                        ))}
-                      </div>
-
-                      {showCustomHardwareInput && (
-                        <div
-                          style={{
-                            display: "flex",
-                            gap: 8,
-                            marginTop: 8,
-                            maxWidth: 450,
-                          }}
-                        >
-                          <input
-                            type="text"
-                            placeholder="Type custom hardware (e.g. Ebco Hydraulic)..."
-                            value={customHardwareName}
-                            onChange={(e) => {
-                              setCustomHardwareName(e.target.value);
-                              if (e.target.value.trim()) {
-                                setSpecHardware(e.target.value);
-                              }
-                            }}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter") {
-                                e.preventDefault();
-                                handleConfirmCustomHardware();
-                              }
-                            }}
-                            style={styles.formInput}
-                            autoFocus
-                          />
-                          <button
-                            type="button"
-                            className="btn btn-primary"
-                            onClick={() => handleConfirmCustomHardware()}
-                            style={{
-                              padding: "4px 12px",
-                              fontSize: 12,
-                              whiteSpace: "nowrap",
-                            }}
-                          >
-                            + Add Hardware
-                          </button>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Additional Specifications */}
-                    <div
-                      style={{
-                        display: "grid",
-                        gridTemplateColumns: "1fr 1fr 1fr 1fr 1fr 1fr",
-                        gap: 6,
-                        marginBottom: 8,
-                      }}
-                    >
-                      <div>
-                        <label style={{ fontSize: 10, color: "#475569" }}>
-                          Selected Material
-                        </label>
-                        <input
-                          type="text"
-                          value={specCarcass}
-                          onChange={(e) => setSpecCarcass(e.target.value)}
-                          style={{
-                            ...styles.formInput,
-                            padding: "4px 6px",
-                            fontSize: 11,
-                          }}
-                        />
-                      </div>
-                      <div>
-                        <label style={{ fontSize: 10, color: "#475569" }}>
-                          Selected Hardware
-                        </label>
-                        <input
-                          type="text"
-                          value={specHardware}
-                          onChange={(e) => setSpecHardware(e.target.value)}
-                          style={{
-                            ...styles.formInput,
-                            padding: "4px 6px",
-                            fontSize: 11,
-                          }}
-                        />
-                      </div>
-                      <div>
-                        <label style={{ fontSize: 10, color: "#475569" }}>
-                          Shutter
-                        </label>
-                        <input
-                          type="text"
-                          value={specShutter}
-                          onChange={(e) => setSpecShutter(e.target.value)}
-                          style={{
-                            ...styles.formInput,
-                            padding: "4px 6px",
-                            fontSize: 11,
-                          }}
-                        />
-                      </div>
-                      <div>
-                        <label style={{ fontSize: 10, color: "#475569" }}>
-                          Finish
-                        </label>
-                        <input
-                          type="text"
-                          value={specFinish}
-                          onChange={(e) => setSpecFinish(e.target.value)}
-                          style={{
-                            ...styles.formInput,
-                            padding: "4px 6px",
-                            fontSize: 11,
-                          }}
-                        />
-                      </div>
-                      <div>
-                        <label style={{ fontSize: 10, color: "#475569" }}>
-                          Brand
-                        </label>
-                        <input
-                          type="text"
-                          value={specBrand}
-                          onChange={(e) => setSpecBrand(e.target.value)}
-                          style={{
-                            ...styles.formInput,
-                            padding: "4px 6px",
-                            fontSize: 11,
-                          }}
-                        />
-                      </div>
-                      <div>
-                        <label style={{ fontSize: 10, color: "#475569" }}>
-                          Thickness
-                        </label>
-                        <input
-                          type="text"
-                          value={specThickness}
-                          onChange={(e) => setSpecThickness(e.target.value)}
-                          style={{
-                            ...styles.formInput,
-                            padding: "4px 6px",
-                            fontSize: 11,
-                          }}
-                        />
-                      </div>
-                    </div>
-
-                    <div
-                      style={{
-                        display: "flex",
-                        justifyContent: "flex-end",
-                        marginTop: 8,
-                      }}
-                    >
-                      <button
-                        type="button"
-                        className="btn btn-secondary"
-                        onClick={handleAddItem}
-                        style={{ fontSize: 12, padding: "5px 12px" }}
-                      >
-                        + Add Item to Scope
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Items List */}
-                  <h4
-                    style={{
-                      margin: "10px 0",
-                      fontSize: 13,
-                      fontWeight: 700,
-                      color: "#0f172a",
-                    }}
-                  >
-                    Scope Items ({items.length})
-                  </h4>
-                  <div
-                    style={{
-                      maxHeight: 180,
-                      overflowY: "auto",
-                      border: "1px solid #cbd5e1",
-                      borderRadius: 6,
-                      padding: 8,
-                      marginBottom: 16,
-                    }}
-                  >
-                    {items.length === 0 ? (
-                      <div
-                        style={{
-                          fontSize: 12,
-                          color: "#64748b",
-                          textAlign: "center",
-                          padding: 12,
-                        }}
-                      >
-                        No items added yet. Compose one above.
-                      </div>
-                    ) : (
-                      items.map((it, idx) => (
-                        <div
-                          key={idx}
-                          style={{
-                            padding: "8px 10px",
-                            borderBottom: "1px solid #e2e8f0",
-                            background: idx % 2 === 0 ? "#ffffff" : "#f8fafc",
-                          }}
-                        >
-                          <div
-                            style={{
-                              display: "flex",
-                              justifyContent: "space-between",
-                              alignItems: "center",
-                            }}
-                          >
-                            <div>
-                              <span
-                                style={{
-                                  fontWeight: 700,
-                                  fontSize: 12,
-                                  color: "#0f172a",
-                                }}
-                              >
-                                {it.name}
-                              </span>{" "}
-                              <span
-                                style={{
-                                  fontSize: 11,
-                                  color: "#64748b",
-                                  fontWeight: 600,
-                                }}
-                              >
-                                [{it.room}]
-                              </span>
-                              <div
-                                style={{
-                                  fontSize: 11,
-                                  color: "#475569",
-                                  marginTop: 4,
-                                  display: "flex",
-                                  alignItems: "center",
-                                  gap: 6,
-                                  flexWrap: "wrap",
-                                }}
-                              >
-                                <span>Size/Qty ({it.unit || "Sq Ft"}):</span>
-                                <input
-                                  type="number"
-                                  value={it.quantity}
-                                  onChange={(e) =>
-                                    handleUpdateItemQty(idx, e.target.value)
-                                  }
-                                  style={{
-                                    width: 55,
-                                    padding: "2px 4px",
-                                    fontSize: 11,
-                                    border: "1px solid #cbd5e1",
-                                    borderRadius: 4,
-                                    fontWeight: 700,
-                                  }}
-                                  min="0.1"
-                                  step="any"
-                                />
-                                <span>× Rate (₹):</span>
-                                <input
-                                  type="number"
-                                  value={it.rate}
-                                  onChange={(e) =>
-                                    handleUpdateItemRate(idx, e.target.value)
-                                  }
-                                  style={{
-                                    width: 70,
-                                    padding: "2px 4px",
-                                    fontSize: 11,
-                                    border: "1px solid #cbd5e1",
-                                    borderRadius: 4,
-                                    fontWeight: 700,
-                                  }}
-                                  min="0"
-                                  step="any"
-                                />
-                              </div>
-                            </div>
-                            <div
-                              style={{
-                                display: "flex",
-                                alignItems: "center",
-                                gap: 12,
-                              }}
-                            >
-                              <span
-                                style={{
-                                  fontWeight: 800,
-                                  fontSize: 13,
-                                  color: "#0f172a",
-                                }}
-                              >
-                                {formatINR(
-                                  Math.round(
-                                    (it.quantity || 1) * (it.rate || 0),
-                                  ) +
-                                    (it.accessories || []).reduce((sum, a) => {
-                                      if (
-                                        a.name &&
-                                        it.name &&
-                                        a.name.trim().toLowerCase() ===
-                                          it.name.trim().toLowerCase()
-                                      )
-                                        return sum;
-                                      return (
-                                        sum +
-                                        (a.cost !== undefined
-                                          ? Number(a.cost)
-                                          : (Number(a.qty) || 1) *
-                                            (Number(a.unitPrice) || 0))
-                                      );
-                                    }, 0),
-                                )}
-                              </span>
-                              <button
-                                type="button"
-                                style={{
-                                  border: "none",
-                                  background: "none",
-                                  color: "#dc2626",
-                                  cursor: "pointer",
-                                  fontWeight: 700,
-                                  fontSize: 14,
-                                }}
-                                onClick={() =>
-                                  setItems(items.filter((_, i) => i !== idx))
-                                }
-                                title="Remove Item"
-                              >
-                                ✕
-                              </button>
-                            </div>
-                          </div>
-                          {it.accessories && it.accessories.length > 0 && (
-                            <div
-                              style={{
-                                marginTop: 6,
-                                paddingLeft: 10,
-                                borderLeft: "2px solid #fda4af",
-                                fontSize: 11,
-                                color: "#881337",
-                              }}
-                            >
-                              <div
-                                style={{
-                                  fontWeight: 700,
-                                  fontSize: 10.5,
-                                  marginBottom: 2,
-                                }}
-                              >
-                                Included Accessories:
-                              </div>
-                              {it.accessories.map((acc, aIdx) => (
-                                <div
-                                  key={aIdx}
-                                  style={{
-                                    display: "flex",
-                                    gap: 8,
-                                    fontSize: 10.5,
-                                  }}
-                                >
-                                  <span>
-                                    • <strong>{acc.name}</strong>
-                                  </span>
-                                  <span>Qty: {acc.qty}</span>
-                                  <span>
-                                    Unit Price: {formatINR(acc.unitPrice)}
-                                  </span>
-                                  <span style={{ fontWeight: 700 }}>
-                                    Total: {formatINR(acc.cost)}
-                                  </span>
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      ))
-                    )}
-                  </div>
-
-                  {/* Subtotal Banner for Step 2 */}
-                  <div
-                    style={{
-                      display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      background: "#fff5f5",
-                      border: "1px solid #fecdd3",
-                      padding: "10px 14px",
-                      borderRadius: 8,
-                      marginTop: 10,
-                      marginBottom: 16,
-                    }}
-                  >
-                    <span
-                      style={{
-                        fontWeight: 700,
-                        fontSize: 13,
-                        color: "#881337",
-                      }}
-                    >
-                      Items Subtotal ({items.length} items):
-                    </span>
-                    <span
-                      style={{
-                        fontWeight: 800,
-                        fontSize: 16,
-                        color: "#881337",
-                      }}
-                    >
-                      {formatINR(liveCalc.sub)}
-                    </span>
-                  </div>
-
-                  <div
-                    style={{ display: "flex", justifyContent: "space-between" }}
-                  >
-                    <button
-                      type="button"
-                      className="btn btn-secondary"
-                      onClick={() => setFormStep(1)}
-                    >
-                      ← Back
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      onClick={() => setFormStep(3)}
-                    >
-                      Next: Accessories →
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* STEP 3: ACCESSORIES */}
-              {formStep === 3 && (
-                <div>
-                  <h4
-                    style={{
-                      fontSize: 14,
-                      fontWeight: 700,
-                      color: "#0f172a",
-                      marginBottom: 10,
-                    }}
-                  >
-                    Standalone Accessories ({standaloneAccessories.length})
-                  </h4>
-
-                  {/* Form to Add / Edit Accessory */}
-                  <div
-                    style={{
-                      background: "#ffffff",
-                      padding: 16,
-                      borderRadius: 8,
-                      border: "1px solid #cbd5e1",
-                      marginBottom: 16,
-                    }}
-                  >
-                    <div
-                      style={{
-                        fontSize: 13,
-                        fontWeight: 700,
-                        color: "#0f172a",
-                        marginBottom: 14,
-                      }}
-                    >
-                      {editingAccIndex !== null
-                        ? "Edit Accessory"
-                        : "+ Add New Accessory"}
-                    </div>
-
-                    {/* 1. Accessory Name * */}
-                    <div style={{ marginBottom: 12 }}>
-                      <label style={styles.label}>Accessory Name *</label>
-                      <input
-                        type="text"
-                        value={accFormName}
-                        onChange={(e) => setAccFormName(e.target.value)}
-                        style={styles.formInput}
-                        placeholder="e.g. Cutlery Tray / Magic Corner"
-                      />
-                    </div>
-
-                    {/* 2. Select Accessories */}
-                    <div style={{ marginBottom: 16 }}>
-                      <label
-                        style={{
-                          ...styles.label,
-                          color: "#64748b",
-                          fontSize: 11,
-                          marginBottom: 4,
-                        }}
-                      >
-                        Select Accessories
-                      </label>
-                      <div
-                        style={{
-                          display: "flex",
-                          gap: "8px",
-                          overflowX: "auto",
-                          paddingBottom: "4px",
-                          alignItems: "center",
-                          flexWrap: "wrap",
-                        }}
-                      >
-                        {stAccessoryOptions.map((opt) => {
-                          const isActive = showStAccCustomAccessory
-                            ? opt === "+ Add More"
-                            : accFormName === opt;
-                          return (
-                            <div
-                              key={opt}
-                              style={{
-                                padding: "6px 12px",
-                                borderRadius: "6px",
-                                fontSize: "12px",
-                                fontWeight: 600,
-                                cursor: "pointer",
-                                backgroundColor: isActive
-                                  ? "#A77B16"
-                                  : "#E2E8F0",
-                                color: isActive ? "#ffffff" : "#475569",
-                                whiteSpace: "nowrap",
-                              }}
-                              onClick={() => {
-                                if (opt === "+ Add More") {
-                                  setShowStAccCustomAccessory(true);
-                                } else {
-                                  setShowStAccCustomAccessory(false);
-                                  setAccFormName(opt);
-                                }
-                              }}
-                            >
-                              {opt}
-                            </div>
-                          );
-                        })}
-                        {showStAccCustomAccessory && (
-                          <div
-                            style={{
-                              display: "flex",
-                              gap: "6px",
-                              alignItems: "center",
-                              marginTop: "4px",
-                              width: "100%",
-                            }}
-                          >
-                            <input
-                              type="text"
-                              value={stAccCustomAccessory}
-                              onChange={(e) =>
-                                setStAccCustomAccessory(e.target.value)
-                              }
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter") {
-                                  e.preventDefault();
-                                  handleConfirmCustomStAccAccessory();
-                                }
-                              }}
-                              style={{
-                                ...styles.formInput,
-                                width: 220,
-                                minWidth: 200,
-                              }}
-                              placeholder="Custom Accessory Name..."
-                              autoFocus
-                            />
-                            <button
-                              type="button"
-                              className="btn btn-primary"
-                              onClick={() =>
-                                handleConfirmCustomStAccAccessory()
-                              }
-                              style={{
-                                padding: "6px 12px",
-                                fontSize: 12,
-                                whiteSpace: "nowrap",
-                              }}
-                            >
-                              Add Option
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* 3. Hardware Name */}
-                    <div style={{ marginBottom: 12 }}>
-                      <label style={styles.label}>Hardware Name</label>
-                      <input
-                        type="text"
-                        value={accFormDesc}
-                        onChange={(e) => setAccFormDesc(e.target.value)}
-                        style={styles.formInput}
-                        placeholder="e.g. Hettich Soft Close"
-                      />
-                    </div>
-
-                    {/* 4. Select Hardware */}
-                    <div style={{ marginBottom: 16 }}>
-                      <label
-                        style={{
-                          ...styles.label,
-                          color: "#64748b",
-                          fontSize: 11,
-                          marginBottom: 4,
-                        }}
-                      >
-                        Select Hardware
-                      </label>
-                      <div
-                        style={{
-                          display: "flex",
-                          gap: "8px",
-                          overflowX: "auto",
-                          paddingBottom: "4px",
-                          alignItems: "center",
-                          flexWrap: "wrap",
-                        }}
-                      >
-                        {stAccHardwareOptions.map((opt) => {
-                          const isActive = showStAccCustomHardware
-                            ? opt === "+ Add More"
-                            : accFormDesc === opt;
-                          return (
-                            <div
-                              key={opt}
-                              style={{
-                                padding: "6px 12px",
-                                borderRadius: "6px",
-                                fontSize: "12px",
-                                fontWeight: 600,
-                                cursor: "pointer",
-                                backgroundColor: isActive
-                                  ? "#A77B16"
-                                  : "#E2E8F0",
-                                color: isActive ? "#ffffff" : "#475569",
-                                whiteSpace: "nowrap",
-                              }}
-                              onClick={() => {
-                                if (opt === "+ Add More") {
-                                  setShowStAccCustomHardware(true);
-                                } else {
-                                  setShowStAccCustomHardware(false);
-                                  setAccFormDesc(opt);
-                                }
-                              }}
-                            >
-                              {opt}
-                            </div>
-                          );
-                        })}
-                        {showStAccCustomHardware && (
-                          <div
-                            style={{
-                              display: "flex",
-                              gap: "6px",
-                              alignItems: "center",
-                              marginTop: "4px",
-                              width: "100%",
-                            }}
-                          >
-                            <input
-                              type="text"
-                              value={stAccCustomHardware}
-                              onChange={(e) =>
-                                setStAccCustomHardware(e.target.value)
-                              }
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter") {
-                                  e.preventDefault();
-                                  handleConfirmCustomStAccHardware();
-                                }
-                              }}
-                              style={{
-                                ...styles.formInput,
-                                width: 220,
-                                minWidth: 200,
-                              }}
-                              placeholder="Custom Hardware Name..."
-                              autoFocus
-                            />
-                            <button
-                              type="button"
-                              className="btn btn-primary"
-                              onClick={() => handleConfirmCustomStAccHardware()}
-                              style={{
-                                padding: "6px 12px",
-                                fontSize: 12,
-                                whiteSpace: "nowrap",
-                              }}
-                            >
-                              Add Option
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Unit, Quantity, Price, Image & Total Grid */}
-                    <div
-                      style={{
-                        display: "grid",
-                        gridTemplateColumns: "1fr 1fr 1fr 1.5fr auto",
-                        gap: 12,
-                        alignItems: "center",
-                        marginBottom: 14,
-                      }}
-                    >
-                      <div>
-                        <label style={styles.label}>Unit</label>
-                        <input
-                          type="text"
-                          value={accFormUnit}
-                          onChange={(e) => setAccFormUnit(e.target.value)}
-                          style={styles.formInput}
-                          placeholder="Pcs"
-                        />
-                      </div>
-                      <div>
-                        <label style={styles.label}>Quantity *</label>
-                        <input
-                          type="number"
-                          value={accFormQty}
-                          onChange={(e) => setAccFormQty(e.target.value)}
-                          style={styles.formInput}
-                          min="1"
-                          placeholder="1"
-                        />
-                      </div>
-                      <div>
-                        <label style={styles.label}>Price (₹ per unit) *</label>
-                        <input
-                          type="number"
-                          value={accFormPrice}
-                          onChange={(e) => setAccFormPrice(e.target.value)}
-                          style={styles.formInput}
-                          min="0"
-                          placeholder="e.g. 2500"
-                        />
-                      </div>
-                      <div>
-                        <label style={styles.label}>Accessory Image</label>
-                        <div
-                          style={{
-                            display: "flex",
-                            flexDirection: "column",
-                            gap: "6px",
-                          }}
-                        >
-                          <input
-                            type="file"
-                            accept="image/*"
-                            multiple
-                            onChange={handleAccImageUpload}
-                            style={{ ...styles.formInput, padding: "4px" }}
-                            title="Upload one or multiple photos"
-                          />
-                          <button
-                            type="button"
-                            onClick={handleOpenGalleryModal}
-                            style={{
-                              display: "inline-flex",
-                              alignItems: "center",
-                              justifyContent: "center",
-                              gap: "6px",
-                              padding: "6px 10px",
-                              backgroundColor: "#ffffff",
-                              color: "#A77B16",
-                              border: "1px solid #A77B16",
-                              borderRadius: "6px",
-                              fontSize: "12px",
-                              fontWeight: 600,
-                              cursor: "pointer",
-                              whiteSpace: "nowrap",
-                              transition: "all 0.15s ease",
-                            }}
-                            title="Select from catalog hardware accessories (multi-select supported)"
-                          >
-                            <span>🖼️</span> Select Predefined Images (
-                            {catalogAccessories.length} items)
-                          </button>
-                        </div>
-                      </div>
-                      <div style={{ paddingTop: 18 }}>
-                        <div
-                          style={{
-                            fontSize: 14,
-                            fontWeight: 800,
-                            color: "#A77B16",
-                            whiteSpace: "nowrap",
-                          }}
-                        >
-                          Total:{" "}
-                          {formatINR(
-                            Math.round(
-                              (parseFloat(accFormQty) || 0) *
-                                (parseFloat(accFormPrice) || 0),
-                            ),
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    {(() => {
-                      const currentDisplayImages =
-                        accFormImages.length > 0
-                          ? accFormImages
-                          : accFormImage
-                            ? [accFormImage]
-                            : [];
-                      if (currentDisplayImages.length === 0) return null;
-                      return (
-                        <div
-                          style={{
-                            marginBottom: 14,
-                            padding: "10px 12px",
-                            backgroundColor: "#f8fafc",
-                            border: "1px solid #cbd5e1",
-                            borderRadius: "6px",
-                          }}
-                        >
-                          <div
-                            style={{
-                              display: "flex",
-                              justifyContent: "space-between",
-                              alignItems: "center",
-                              marginBottom: 8,
-                            }}
-                          >
-                            <div
-                              style={{
-                                fontSize: 12,
-                                fontWeight: 700,
-                                color: "#1e293b",
-                              }}
-                            >
-                              Selected Photos ({currentDisplayImages.length})
-                            </div>
-                            <div
-                              style={{
-                                display: "flex",
-                                gap: 8,
-                                alignItems: "center",
-                              }}
-                            >
-                              <button
-                                type="button"
-                                onClick={handleOpenGalleryModal}
-                                style={{
-                                  fontSize: 11,
-                                  fontWeight: 600,
-                                  color: "#A77B16",
-                                  backgroundColor: "#ffffff",
-                                  border: "1px solid #A77B16",
-                                  borderRadius: 4,
-                                  padding: "3px 8px",
-                                  cursor: "pointer",
-                                }}
-                              >
-                                + Add More Photos
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setAccFormImage("");
-                                  setAccFormImages([]);
-                                  setAccFormImageId("");
-                                }}
-                                style={{
-                                  fontSize: 11,
-                                  fontWeight: 600,
-                                  color: "#dc2626",
-                                  background: "none",
-                                  border: "none",
-                                  cursor: "pointer",
-                                  padding: "3px 6px",
-                                }}
-                                title="Delete all photos from this item"
-                              >
-                                🗑️ Clear All
-                              </button>
-                            </div>
-                          </div>
-
-                          <div
-                            style={{
-                              display: "flex",
-                              flexWrap: "wrap",
-                              gap: 8,
-                              alignItems: "center",
-                            }}
-                          >
-                            {currentDisplayImages.map((imgSrc, imgIdx) => {
-                              const catalogItem = catalogAccessories.find(
-                                (a) => a.image === imgSrc,
-                              );
-                              const nameHint =
-                                catalogItem?.name || `Photo #${imgIdx + 1}`;
-                              return (
-                                <div
-                                  key={imgIdx}
-                                  style={{
-                                    position: "relative",
-                                    width: 62,
-                                    height: 62,
-                                    borderRadius: 6,
-                                    border: "1px solid #cbd5e1",
-                                    backgroundColor: "#ffffff",
-                                    padding: 3,
-                                    display: "flex",
-                                    alignItems: "center",
-                                    justifyContent: "center",
-                                  }}
-                                  title={nameHint}
-                                >
-                                  <DriveImage
-                                    src={resolveAccessoryImageSrc(imgSrc)}
-                                    alt={nameHint}
-                                    style={{
-                                      maxWidth: "100%",
-                                      maxHeight: "100%",
-                                      objectFit: "contain",
-                                      borderRadius: 4,
-                                    }}
-                                  />
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleRemoveSingleAccFormImage(imgIdx);
-                                    }}
-                                    style={{
-                                      position: "absolute",
-                                      top: -7,
-                                      right: -7,
-                                      width: 22,
-                                      height: 22,
-                                      borderRadius: "50%",
-                                      backgroundColor: "#dc2626",
-                                      color: "#ffffff",
-                                      border: "2px solid #ffffff",
-                                      display: "flex",
-                                      alignItems: "center",
-                                      justifyContent: "center",
-                                      fontSize: 11,
-                                      fontWeight: 800,
-                                      cursor: "pointer",
-                                      padding: 0,
-                                      lineHeight: 1,
-                                      boxShadow: "0 1px 4px rgba(0,0,0,0.25)",
-                                      zIndex: 10,
-                                    }}
-                                    title="Delete this photo"
-                                  >
-                                    ✕
-                                  </button>
-                                </div>
-                              );
-                            })}
-
-                            <button
-                              type="button"
-                              onClick={handleOpenGalleryModal}
-                              style={{
-                                width: 62,
-                                height: 62,
-                                borderRadius: 6,
-                                border: "1px dashed #A77B16",
-                                backgroundColor: "#fff5f5",
-                                color: "#A77B16",
-                                display: "flex",
-                                flexDirection: "column",
-                                alignItems: "center",
-                                justifyContent: "center",
-                                fontSize: 10,
-                                fontWeight: 700,
-                                cursor: "pointer",
-                                gap: 2,
-                              }}
-                              title="Add more photos from catalog or custom upload"
-                            >
-                              <span style={{ fontSize: 14 }}>➕</span>
-                              <span>Add More</span>
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    })()}
-
-                    <div
-                      style={{
-                        display: "flex",
-                        gap: 8,
-                        justifyContent: "flex-end",
-                        marginTop: 8,
-                      }}
-                    >
-                      {editingAccIndex !== null && (
-                        <button
-                          type="button"
-                          className="btn btn-secondary"
-                          style={{ fontSize: 12, padding: "5px 12px" }}
-                          onClick={() => {
-                            setEditingAccIndex(null);
-                            setAccFormName("");
-                            setAccFormDesc("");
-                            setAccFormImage("");
-                            setAccFormImages([]);
-                            setAccFormImageId("");
-                            setAccFormQty("1");
-                            setAccFormUnit("Pcs");
-                            setAccFormPrice("");
-                          }}
-                        >
-                          Cancel
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        className="btn btn-primary"
-                        style={{ fontSize: 12, padding: "5px 12px" }}
-                        onClick={handleAddOrUpdateStandaloneAccessory}
-                      >
-                        {editingAccIndex !== null
-                          ? "Update Accessory"
-                          : "+ Add Accessory"}
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* List of Added Accessories */}
-                  <div style={{ marginBottom: 16 }}>
-                    {standaloneAccessories.length === 0 ? (
-                      <div
-                        style={{
-                          fontSize: 12,
-                          color: "#64748b",
-                          textAlign: "center",
-                          padding: 16,
-                          border: "1px dashed #cbd5e1",
-                          borderRadius: 6,
-                        }}
-                      >
-                        No standalone accessories added yet. Add accessories
-                        above to include them in the quotation.
-                      </div>
-                    ) : (
-                      <div
-                        style={{
-                          border: "1px solid #cbd5e1",
-                          borderRadius: 6,
-                          overflow: "hidden",
-                        }}
-                      >
-                        <table
-                          style={{
-                            width: "100%",
-                            borderCollapse: "collapse",
-                            fontSize: 12,
-                          }}
-                        >
-                          <thead>
-                            <tr
-                              style={{
-                                background: "#f8fafc",
-                                borderBottom: "1px solid #cbd5e1",
-                              }}
-                            >
-                              <th
-                                style={{
-                                  padding: "8px",
-                                  textAlign: "center",
-                                  width: "8%",
-                                }}
-                              >
-                                Image
-                              </th>
-                              <th style={{ padding: "8px", textAlign: "left" }}>
-                                Name &amp; Description
-                              </th>
-                              <th
-                                style={{
-                                  padding: "8px",
-                                  textAlign: "center",
-                                  width: "10%",
-                                }}
-                              >
-                                Qty
-                              </th>
-                              <th
-                                style={{
-                                  padding: "8px",
-                                  textAlign: "center",
-                                  width: "10%",
-                                }}
-                              >
-                                Unit
-                              </th>
-                              <th
-                                style={{
-                                  padding: "8px",
-                                  textAlign: "right",
-                                  width: "14%",
-                                }}
-                              >
-                                Price
-                              </th>
-                              <th
-                                style={{
-                                  padding: "8px",
-                                  textAlign: "right",
-                                  width: "16%",
-                                }}
-                              >
-                                Total
-                              </th>
-                              <th
-                                style={{
-                                  padding: "8px",
-                                  textAlign: "center",
-                                  width: "12%",
-                                }}
-                              >
-                                Actions
-                              </th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {standaloneAccessories.map((acc, idx) => (
-                              <tr
-                                key={idx}
-                                style={{
-                                  borderBottom: "1px solid #e2e8f0",
-                                  background:
-                                    idx % 2 === 0 ? "#ffffff" : "#f8fafc",
-                                }}
-                              >
-                                <td
-                                  style={{
-                                    padding: "6px",
-                                    textAlign: "center",
-                                    verticalAlign: "middle",
-                                  }}
-                                >
-                                  {(() => {
-                                    const imgs =
-                                      Array.isArray(acc.images) &&
-                                      acc.images.length > 0
-                                        ? acc.images
-                                        : acc.image
-                                          ? [acc.image]
-                                          : [];
-                                    if (imgs.length === 0) {
-                                      return (
-                                        <span
-                                          style={{
-                                            fontSize: 10,
-                                            color: "#94a3b8",
-                                            fontStyle: "italic",
-                                          }}
-                                        >
-                                          No Image
-                                        </span>
-                                      );
-                                    }
-                                    return (
-                                      <div
-                                        style={{
-                                          display: "flex",
-                                          flexWrap: "wrap",
-                                          gap: 4,
-                                          maxWidth: 180,
-                                        }}
-                                      >
-                                        {imgs.map((imgSrc, imgIdx) => (
-                                          <DriveImage
-                                            key={imgIdx}
-                                            src={resolveAccessoryImageSrc(imgSrc)}
-                                            alt={`${acc.name} ${imgIdx + 1}`}
-                                            style={{
-                                              width: 38,
-                                              height: 38,
-                                              objectFit: "contain",
-                                              borderRadius: 4,
-                                              border: "1px solid #cbd5e1",
-                                              backgroundColor: "#ffffff",
-                                              display: "inline-block",
-                                            }}
-                                          />
-                                        ))}
-                                      </div>
-                                    );
-                                  })()}
-                                </td>
-                                <td style={{ padding: "6px 8px" }}>
-                                  <div
-                                    style={{
-                                      fontWeight: 700,
-                                      color: "#0f172a",
-                                    }}
-                                  >
-                                    {acc.name}
-                                  </div>
-                                  {acc.description && (
-                                    <div
-                                      style={{ fontSize: 11, color: "#64748b" }}
-                                    >
-                                      {acc.description}
-                                    </div>
-                                  )}
-                                </td>
-                                <td
-                                  style={{
-                                    padding: "6px",
-                                    textAlign: "center",
-                                    fontWeight: 700,
-                                  }}
-                                >
-                                  {acc.quantity}
-                                </td>
-                                <td
-                                  style={{
-                                    padding: "6px",
-                                    textAlign: "center",
-                                  }}
-                                >
-                                  {acc.unit || "Pcs"}
-                                </td>
-                                <td
-                                  style={{
-                                    padding: "6px 8px",
-                                    textAlign: "right",
-                                  }}
-                                >
-                                  {formatINR(acc.price)}
-                                </td>
-                                <td
-                                  style={{
-                                    padding: "6px 8px",
-                                    textAlign: "right",
-                                    fontWeight: 800,
-                                    color: "#0f172a",
-                                  }}
-                                >
-                                  {formatINR(
-                                    acc.total || acc.quantity * acc.price,
-                                  )}
-                                </td>
-                                <td
-                                  style={{
-                                    padding: "6px",
-                                    textAlign: "center",
-                                  }}
-                                >
-                                  <button
-                                    type="button"
-                                    style={{
-                                      border: "none",
-                                      background: "none",
-                                      color: "#A77B16",
-                                      cursor: "pointer",
-                                      marginRight: 8,
-                                      fontWeight: 600,
-                                    }}
-                                    onClick={() =>
-                                      handleEditStandaloneAccessory(idx)
-                                    }
-                                  >
-                                    Edit
-                                  </button>
-                                  <button
-                                    type="button"
-                                    style={{
-                                      border: "none",
-                                      background: "none",
-                                      color: "#dc2626",
-                                      cursor: "pointer",
-                                      fontWeight: 600,
-                                    }}
-                                    onClick={() =>
-                                      handleDeleteStandaloneAccessory(idx)
-                                    }
-                                  >
-                                    Delete
-                                  </button>
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Accessories Subtotal Banner */}
-                  <div
-                    style={{
-                      display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      background: "#f0fdf4",
-                      border: "1px solid #bbf7d0",
-                      padding: "10px 14px",
-                      borderRadius: 8,
-                      marginBottom: 16,
-                    }}
-                  >
-                    <span
-                      style={{
-                        fontWeight: 700,
-                        fontSize: 13,
-                        color: "#166534",
-                      }}
-                    >
-                      Accessories Subtotal ({standaloneAccessories.length}{" "}
-                      items):
-                    </span>
-                    <span
-                      style={{
-                        fontWeight: 800,
-                        fontSize: 16,
-                        color: "#166534",
-                      }}
-                    >
-                      {formatINR(liveCalc.standaloneAccSubtotal)}
-                    </span>
-                  </div>
-
-                  <div
-                    style={{ display: "flex", justifyContent: "space-between" }}
-                  >
-                    <button
-                      type="button"
-                      className="btn btn-secondary"
-                      onClick={() => setFormStep(2)}
-                    >
-                      ← Back to Scope
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      onClick={() => setFormStep(4)}
-                    >
-                      Next: Pricing &amp; Taxes →
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* STEP 4: PRICING & TAXES */}
-              {formStep === 4 && (
-                <div>
-                  <h4
-                    style={{
-                      fontSize: 14,
-                      fontWeight: 700,
-                      color: "#0f172a",
-                      marginBottom: 10,
-                    }}
-                  >
-                    Design, Handling &amp; Transportation Charges
-                  </h4>
-                  <div
-                    style={{
-                      display: "grid",
-                      gridTemplateColumns: "1fr 1fr 1fr",
-                      gap: 12,
-                      marginBottom: 16,
-                    }}
-                  >
-                    <div>
-                      <label style={styles.label}>Design Fees (%)</label>
-                      <input
-                        type="number"
-                        value={designPercent}
-                        onChange={(e) => setDesignPercent(e.target.value)}
-                        style={styles.formInput}
-                      />
-                    </div>
-                    <div>
-                      <label style={styles.label}>Handling Fees (%)</label>
-                      <input
-                        type="number"
-                        value={handlingPercent}
-                        onChange={(e) => setHandlingPercent(e.target.value)}
-                        style={styles.formInput}
-                      />
-                    </div>
-                    <div>
-                      <label
-                        style={{
-                          ...styles.label,
-                          color: "#0f172a",
-                          fontWeight: 700,
-                        }}
-                      >
-                        Transportation Charges (Fixed ₹) *
-                      </label>
-                      <input
-                        type="number"
-                        value={transportCharges}
-                        onChange={(e) => setTransportCharges(e.target.value)}
-                        style={{
-                          ...styles.formInput,
-                          borderColor: "#A77B16",
-                          fontWeight: 700,
-                        }}
-                        placeholder="e.g. 5000"
-                        min="0"
-                      />
-                    </div>
-                  </div>
-
-                  <h4
-                    style={{
-                      fontSize: 14,
-                      fontWeight: 700,
-                      color: "#0f172a",
-                      marginBottom: 10,
-                    }}
-                  >
-                    Special Discounts &amp; Deductions
-                  </h4>
-                  <div
-                    style={{
-                      display: "grid",
-                      gridTemplateColumns: "1fr 1fr",
-                      gap: 12,
-                      marginBottom: 16,
-                    }}
-                  >
-                    <div>
-                      <label style={styles.label}>Discount Type</label>
-                      <select
-                        value={discountType}
-                        onChange={(e) => setDiscountType(e.target.value)}
-                        style={styles.formInput}
-                      >
-                        <option value="PERCENT">% Percentage</option>
-                        <option value="FIXED">₹ Fixed Amount</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label style={styles.label}>Discount Value</label>
-                      <input
-                        type="number"
-                        value={discountValue}
-                        onChange={(e) => setDiscountValue(e.target.value)}
-                        style={styles.formInput}
-                      />
-                    </div>
-                  </div>
-
-                  <h4
-                    style={{
-                      fontSize: 14,
-                      fontWeight: 700,
-                      color: "#0f172a",
-                      marginBottom: 10,
-                    }}
-                  >
-                    GST Configuration &amp; Tax Options
-                  </h4>
-
-                  <div
-                    style={{
-                      marginBottom: 16,
-                      background: "#ffffff",
-                      padding: 12,
-                      borderRadius: 8,
-                      border: "1px solid #cbd5e1",
-                    }}
-                  >
-                    <label
-                      style={{
-                        ...styles.label,
-                        fontWeight: 700,
-                        color: "#0f172a",
-                        marginBottom: 8,
-                      }}
-                    >
-                      Apply GST Tax on Proposal?
-                    </label>
-
-                    <div
-                      style={{
-                        display: "flex",
-                        gap: 8,
-                        flexWrap: "wrap",
-                        marginBottom: 12,
-                      }}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setGstPercent("18");
-                          setGstType("AS_PER_ACTUAL");
-                        }}
-                        style={
-                          gstType === "AS_PER_ACTUAL"
-                            ? styles.subItemBtnActive
-                            : styles.subItemBtn
-                        }
-                      >
-                        18% (As per actuals)
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setGstPercent("18");
-                          setGstType("CGST_SGST");
-                        }}
-                        style={
-                          gstType !== "AS_PER_ACTUAL" &&
-                          parseFloat(gstPercent) === 18
-                            ? styles.subItemBtnActive
-                            : styles.subItemBtn
-                        }
-                      >
-                        GST 18% (Calculated in total)
-                      </button>
-
-                      {[5, 12, 28].map((rate) => (
-                        <button
-                          key={rate}
-                          type="button"
-                          onClick={() => {
-                            setGstPercent(String(rate));
-                            if (gstType === "AS_PER_ACTUAL")
-                              setGstType("CGST_SGST");
-                          }}
-                          style={
-                            gstType !== "AS_PER_ACTUAL" &&
-                            parseFloat(gstPercent) === rate
-                              ? styles.subItemBtnActive
-                              : styles.subItemBtn
-                          }
-                        >
-                          GST {rate}%
-                        </button>
-                      ))}
-                    </div>
-
-                    <div
-                      style={{
-                        display: "grid",
-                        gridTemplateColumns: "1fr 1fr",
-                        gap: 12,
-                        marginTop: 10,
-                      }}
-                    >
-                      <div>
-                        <label style={styles.label}>GST Rate (%)</label>
-                        <input
-                          type="number"
-                          value={gstPercent}
-                          onChange={(e) => setGstPercent(e.target.value)}
-                          style={styles.formInput}
-                          placeholder="18"
-                        />
-                      </div>
-                      <div>
-                        <label style={styles.label}>Tax Type Structure</label>
-                        <select
-                          value={gstType}
-                          onChange={(e) => setGstType(e.target.value)}
-                          style={styles.formInput}
-                        >
-                          <option value="AS_PER_ACTUAL">
-                            As per actuals (18% Extra / Not calculated in total)
-                          </option>
-                          <option value="CGST_SGST">
-                            CGST + SGST (Intrastate - Calculated)
-                          </option>
-                          <option value="IGST">
-                            IGST (Interstate - Calculated)
-                          </option>
-                        </select>
-                      </div>
-                    </div>
-
-                    {gstType === "AS_PER_ACTUAL" ? (
-                      <div
-                        style={{
-                          marginTop: 10,
-                          fontSize: 12,
-                          color: "#A77B16",
-                          fontWeight: 600,
-                          background: "#FBF4E3",
-                          padding: "8px 12px",
-                          borderRadius: 6,
-                          border: "1px solid #bfdbfe",
-                        }}
-                      >
-                        ℹ️ GST 18% will be charged as per actuals and is not
-                        included in the estimated total.
-                      </div>
-                    ) : (
-                      <div
-                        style={{
-                          marginTop: 10,
-                          fontSize: 12,
-                          color: "#A77B16",
-                          fontWeight: 600,
-                          background: "#ecfdf5",
-                          padding: "8px 12px",
-                          borderRadius: 6,
-                          border: "1px solid #a7f3d0",
-                        }}
-                      >
-                        ✓ GST {gstPercent}% is calculated and included in the
-                        estimated total.
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Live Computed Card */}
-                  <div
-                    style={{
-                      background: "#f8fafc",
-                      padding: 14,
-                      borderRadius: 8,
-                      border: "1px solid #cbd5e1",
-                      marginBottom: 16,
-                    }}
-                  >
-                    <h4
-                      style={{
-                        margin: 0,
-                        fontSize: 13,
-                        fontWeight: 700,
-                        color: "#0f172a",
-                        marginBottom: 8,
-                      }}
-                    >
-                      Live Financial Summary
-                    </h4>
-                    <div
-                      style={{
-                        display: "grid",
-                        gridTemplateColumns: "1fr 1fr",
-                        gap: 8,
-                        fontSize: 13,
-                      }}
-                    >
-                      <div>
-                        Subtotal: <strong>{formatINR(liveCalc.sub)}</strong>
-                      </div>
-                      <div>
-                        Design Fees ({designPercent}%):{" "}
-                        <strong>{formatINR(liveCalc.designFee)}</strong>
-                      </div>
-                      <div>
-                        Handling Fees ({handlingPercent}%):{" "}
-                        <strong>{formatINR(liveCalc.handlingFee)}</strong>
-                      </div>
-                      <div>
-                        Transportation Charges:{" "}
-                        <strong>{formatINR(liveCalc.transportAmt)}</strong>
-                      </div>
-                      <div>
-                        Discount:{" "}
-                        <strong style={{ color: "#A77B16" }}>
-                          -{formatINR(liveCalc.discountAmt)}
-                        </strong>
-                      </div>
-                      <div>
-                        Taxable Total:{" "}
-                        <strong>{formatINR(liveCalc.taxable)}</strong>
-                      </div>
-                      <div>
-                        GST / Taxes ({gstPercent}%{" "}
-                        {gstType === "AS_PER_ACTUAL" ? "– As per Actuals" : ""}
-                        ):{" "}
-                        <strong>
-                          {gstType === "AS_PER_ACTUAL"
-                            ? "18% – As per Actuals"
-                            : formatINR(liveCalc.gstAmt)}
-                        </strong>
-                      </div>
-                    </div>
-                    <div
-                      style={{
-                        fontSize: 16,
-                        fontWeight: 800,
-                        color: "#0f172a",
-                        marginTop: 10,
-                        borderTop: "1px solid #cbd5e1",
-                        paddingTop: 8,
-                      }}
-                    >
-                      Grand Total: {formatINR(liveCalc.grandTotal)}
-                    </div>
-                  </div>
-
-                  <div
-                    style={{ display: "flex", justifyContent: "space-between" }}
-                  >
-                    <button
-                      type="button"
-                      className="btn btn-secondary"
-                      onClick={() => setFormStep(3)}
-                    >
-                      ← Back to Accessories
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      onClick={() => setFormStep(5)}
-                    >
-                      Next: Milestones &amp; Save →
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* STEP 5: MILESTONES & SAVE */}
-              {formStep === 5 && (
-                <div>
-                  <div
-                    style={{
-                      display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      marginBottom: 10,
-                    }}
-                  >
-                    <h4
-                      style={{
-                        margin: 0,
-                        fontSize: 14,
-                        fontWeight: 700,
-                        color: "#0f172a",
-                      }}
-                    >
-                      Payment Milestones Schedule
-                    </h4>
-                    <span
-                      style={{
-                        fontSize: 12,
-                        fontWeight: 700,
-                        color: liveCalc.isMilestoneValid
-                          ? "#A77B16"
-                          : "#dc2626",
-                      }}
-                    >
-                      Total Share: {liveCalc.totalMilestonePct}%{" "}
-                      {liveCalc.isMilestoneValid
-                        ? "✓ Valid (100%)"
-                        : "⚠️ Must equal 100%"}
-                    </span>
-                  </div>
-
-                  <div
-                    style={{
-                      maxHeight: 200,
-                      overflowY: "auto",
-                      border: "1px solid #cbd5e1",
-                      borderRadius: 6,
-                      padding: 8,
-                      marginBottom: 16,
-                    }}
-                  >
-                    {milestones.map((m, idx) => (
-                      <div
-                        key={idx}
-                        style={{
-                          display: "grid",
-                          gridTemplateColumns: "1fr 80px 1fr",
-                          gap: 8,
-                          marginBottom: 8,
-                        }}
-                      >
-                        <input
-                          type="text"
-                          value={m.milestoneName}
-                          onChange={(e) => {
-                            const updated = [...milestones];
-                            updated[idx].milestoneName = e.target.value;
-                            setMilestones(updated);
-                          }}
-                          style={{
-                            ...styles.formInput,
-                            padding: "4px 6px",
-                            fontSize: 12,
-                          }}
-                        />
-                        <input
-                          type="number"
-                          value={m.percentage}
-                          onChange={(e) => {
-                            const updated = [...milestones];
-                            updated[idx].percentage =
-                              Number(e.target.value) || 0;
-                            setMilestones(updated);
-                          }}
-                          style={{
-                            ...styles.formInput,
-                            padding: "4px 6px",
-                            fontSize: 12,
-                            textAlign: "center",
-                          }}
-                        />
-                        <input
-                          type="text"
-                          value={m.stage || ""}
-                          onChange={(e) => {
-                            const updated = [...milestones];
-                            updated[idx].stage = e.target.value;
-                            setMilestones(updated);
-                          }}
-                          style={{
-                            ...styles.formInput,
-                            padding: "4px 6px",
-                            fontSize: 12,
-                          }}
-                          placeholder="Stage description"
-                        />
-                      </div>
-                    ))}
-                  </div>
-
-                  <div style={{ marginBottom: 16 }}>
-                    <label style={styles.label}>
-                      Quotation Attachments (Drawings, Large PDFs, Docs, Images — up to {MAX_QUOTATION_FILE_SIZE_MB}MB per file)
-                    </label>
-                    <input
-                      type="file"
-                      multiple
-                      accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"
-                      onChange={handleQuotationAttachmentSelect}
-                      style={{ ...styles.formInput, padding: "6px" }}
-                    />
-                    {attachmentError && (
-                      <div style={{ fontSize: 12, color: "#dc2626", marginTop: 4, fontWeight: 600 }}>
-                        ⚠️ {attachmentError}
-                      </div>
-                    )}
-                    {existingAttachments.length > 0 && (
-                      <div style={{ marginTop: 8, display: "flex", flexDirection: "column", gap: 4 }}>
-                        <div style={{ fontSize: 11, fontWeight: 700, color: "#475569" }}>
-                          Existing Saved Attachments ({existingAttachments.length}):
-                        </div>
-                        {existingAttachments.map((att, idx) => (
-                          <div
-                            key={`${att.driveFileId || att.fileUrl || att.fileName}-${idx}`}
-                            style={{
-                              display: "flex",
-                              justifyContent: "space-between",
-                              alignItems: "center",
-                              background: "#f8fafc",
-                              border: "1px solid #e2e8f0",
-                              borderRadius: 6,
-                              padding: "4px 8px",
-                              fontSize: 12,
-                            }}
-                          >
-                            <span>
-                              📎 {att.originalName || att.fileName} ({formatQuotationFileSize(att.fileSize)})
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setExistingAttachments((prev) => prev.filter((_, i) => i !== idx))
-                              }
-                              style={{ border: "none", background: "none", color: "#dc2626", cursor: "pointer", fontSize: 12, fontWeight: 700 }}
-                            >
-                              Remove
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                    {newAttachmentFiles.length > 0 && (
-                      <div style={{ marginTop: 8, display: "flex", flexDirection: "column", gap: 4 }}>
-                        <div style={{ fontSize: 11, fontWeight: 700, color: "#0369a1" }}>
-                          Pending Upload ({newAttachmentFiles.length} file(s)):
-                        </div>
-                        {newAttachmentFiles.map((file, idx) => (
-                          <div
-                            key={`${file.name}-${file.size}-${idx}`}
-                            style={{
-                              display: "flex",
-                              justifyContent: "space-between",
-                              alignItems: "center",
-                              background: "#f0f9ff",
-                              border: "1px solid #bae6fd",
-                              borderRadius: 6,
-                              padding: "4px 8px",
-                              fontSize: 12,
-                            }}
-                          >
-                            <span>
-                              ⬆️ {file.name} ({formatQuotationFileSize(file.size)})
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setNewAttachmentFiles((prev) => prev.filter((_, i) => i !== idx))
-                              }
-                              style={{ border: "none", background: "none", color: "#dc2626", cursor: "pointer", fontSize: 12, fontWeight: 700 }}
-                            >
-                              ✕
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                    {isActionLoading && uploadProgress > 0 && (
-                      <div style={{ marginTop: 8 }}>
-                        <div style={{ fontSize: 11, fontWeight: 700, color: "#0f766e", marginBottom: 4 }}>
-                          Uploading files... {uploadProgress}%
-                        </div>
-                        <div style={{ width: "100%", height: 8, background: "#e2e8f0", borderRadius: 4, overflow: "hidden" }}>
-                          <div style={{ width: `${uploadProgress}%`, height: "100%", background: "#0f766e", transition: "width 0.2s ease" }} />
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  <div style={{ marginBottom: 16 }}>
-                    <label style={styles.label}>Internal Notes / Terms</label>
-                    <textarea
-                      rows={3}
-                      value={quotationNotes}
-                      onChange={(e) => setQuotationNotes(e.target.value)}
-                      style={{ ...styles.formInput, resize: "vertical" }}
-                      placeholder="Special customer remarks or scope details..."
-                    />
-                  </div>
-
-                  <div
-                    style={{ display: "flex", justifyContent: "space-between" }}
-                  >
-                    <button
-                      type="button"
-                      className="btn btn-secondary"
-                      onClick={() => setFormStep(4)}
-                    >
-                      ← Back to Pricing
-                    </button>
-                    <button
-                      type="submit"
-                      className="btn btn-primary"
-                      disabled={isActionLoading}
-                    >
-                      {isActionLoading
-                        ? "Saving..."
-                        : "✓ Save & Generate Quotation"}
-                    </button>
-                  </div>
-                </div>
-              )}
-            </form>
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 12 }}>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setShowStepPreviewModal(false)}
+              >
+                Close Preview
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -6165,20 +3881,49 @@ export default function QuotationModule({
                 }}
               >
                 <button
+                  type="button"
                   className="btn btn-secondary"
-                  onClick={() => printQuotation(selectedQuotation)}
+                  disabled={isActionLoading}
+                  onClick={() => handleSafeDownloadPdf(selectedQuotation)}
                 >
-                  📄 Print / PDF
+                  ⬇️ Download PDF
                 </button>
                 <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => handleSafePrintQuotation(selectedQuotation)}
+                >
+                  🖨️ Print
+                </button>
+                <button
+                  type="button"
                   className="btn btn-secondary"
                   onClick={() => {
                     setShowDetailModal(false);
                     handleOpenEmailModal(selectedQuotation);
                   }}
                 >
-                  ✉️ Email Client
+                  ✉️ Share via Email
                 </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => handleShareWhatsApp(selectedQuotation)}
+                >
+                  💬 Share via WhatsApp
+                </button>
+                {canEdit && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => {
+                      setShowDetailModal(false);
+                      handleOpenCreateModal(selectedQuotation);
+                    }}
+                  >
+                    ✏️ Edit BOQ
+                  </button>
+                )}
                 {selectedQuotation.status !== "Converted to Project" && (
                   <button
                     className="btn btn-primary"

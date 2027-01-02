@@ -559,7 +559,7 @@ const styles = {
     zIndex: 50,
     flexWrap: "wrap",
   },
-  headerLeft: { display: "flex", alignItems: "center", gap: 12 },
+  headerLeft: { display: "flex", alignItems: "center", gap: 12, minWidth: 0 },
   hamburger: {
     cursor: "pointer",
     padding: "7px 9px",
@@ -579,7 +579,7 @@ const styles = {
     margin: 0,
   },
   headerSubtitle: { fontSize: 12.5, fontWeight: 500, color: colors.textMuted, marginTop: 2 },
-  headerRight: { display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" },
+  headerRight: { display: "flex", alignItems: "center", justifyContent: "flex-end", marginLeft: "auto", gap: 10, flexWrap: "wrap" },
   iconBtn: {
     width: 36,
     height: 36,

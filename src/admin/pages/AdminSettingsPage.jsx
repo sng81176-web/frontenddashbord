@@ -1,8 +1,16 @@
 import { useState, useEffect } from 'react';
 import AdminAppLayout from '../layouts/AdminAppLayout';
 import { useConfig } from '../../context/ConfigContext';
+import { useAuth } from '../../context/AuthContext';
+import {
+  DEFAULT_QUOTATION_COMPANY,
+  DEFAULT_QUOTATION_TERMS,
+} from '../../constants/quotationMasterTemplate';
 
 export default function AdminSettingsPage() {
+  const { user } = useAuth();
+  const isSuperAdmin =
+    String(user?.role || '').toUpperCase().replace(/[\s-]+/g, '_') === 'SUPER_ADMIN';
   const {
     config,
     modules,
@@ -30,7 +38,13 @@ export default function AdminSettingsPage() {
   const [selectedTableKey, setSelectedTableKey] = useState('offer_letters');
   const [localTableColumns, setLocalTableColumns] = useState([]);
   const [localSettings, setLocalSettings] = useState({
-    companyName: 'Aru  Design Studio',
+    companyName: DEFAULT_QUOTATION_COMPANY.name,
+    companyAddress: DEFAULT_QUOTATION_COMPANY.address,
+    companyPhone: DEFAULT_QUOTATION_COMPANY.phone,
+    companyEmail: DEFAULT_QUOTATION_COMPANY.email,
+    companyWebsite: DEFAULT_QUOTATION_COMPANY.website,
+    companyGstin: DEFAULT_QUOTATION_COMPANY.gstin,
+    quotationStandardTerms: [...DEFAULT_QUOTATION_TERMS],
     themePrimaryColor: '#A77B16',
     workingDaysPerMonth: 26,
     standardShiftHours: 8,
@@ -716,6 +730,123 @@ export default function AdminSettingsPage() {
                     value={localSettings.standardShiftHours || 8}
                     onChange={(e) => setLocalSettings({ ...localSettings, standardShiftHours: Number(e.target.value) })}
                     style={styles.input}
+                  />
+                </div>
+              </div>
+
+              <div style={{ borderTop: '1px solid #E2E8F0', paddingTop: 16 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, gap: 12, flexWrap: 'wrap' }}>
+                  <div>
+                    <h4 style={{ fontSize: 14, fontWeight: 700, color: '#0F172A', margin: 0 }}>
+                      Master Common Quotation Template (Company Header &amp; Standard Terms)
+                    </h4>
+                    <p style={{ fontSize: 12, color: '#64748B', margin: '4px 0 0' }}>
+                      Shared by all roles (Super Admin, Admin, Designer, Supervisor, Sales). Previously generated quotations keep their saved snapshot.
+                    </p>
+                  </div>
+                  {!isSuperAdmin && (
+                    <span style={{ fontSize: 11, fontWeight: 600, color: '#B45309', background: '#FEF3C7', padding: '4px 10px', borderRadius: 999 }}>
+                      Read-only (Super Admin Only)
+                    </span>
+                  )}
+                </div>
+
+                <div style={styles.formGrid}>
+                  <div style={styles.field}>
+                    <label style={styles.label}>Company Phone</label>
+                    <input
+                      type="text"
+                      disabled={!isSuperAdmin}
+                      value={localSettings.companyPhone || ''}
+                      onChange={(e) => setLocalSettings({ ...localSettings, companyPhone: e.target.value })}
+                      style={styles.input}
+                    />
+                  </div>
+                  <div style={styles.field}>
+                    <label style={styles.label}>Company Email</label>
+                    <input
+                      type="email"
+                      disabled={!isSuperAdmin}
+                      value={localSettings.companyEmail || ''}
+                      onChange={(e) => setLocalSettings({ ...localSettings, companyEmail: e.target.value })}
+                      style={styles.input}
+                    />
+                  </div>
+                  <div style={styles.field}>
+                    <label style={styles.label}>Website</label>
+                    <input
+                      type="text"
+                      disabled={!isSuperAdmin}
+                      value={localSettings.companyWebsite || ''}
+                      onChange={(e) => setLocalSettings({ ...localSettings, companyWebsite: e.target.value })}
+                      style={styles.input}
+                    />
+                  </div>
+                  <div style={styles.field}>
+                    <label style={styles.label}>GSTIN (if configured)</label>
+                    <input
+                      type="text"
+                      disabled={!isSuperAdmin}
+                      placeholder="Optional GST Number"
+                      value={localSettings.companyGstin || ''}
+                      onChange={(e) => setLocalSettings({ ...localSettings, companyGstin: e.target.value })}
+                      style={styles.input}
+                    />
+                  </div>
+                </div>
+
+                <div style={{ ...styles.field, marginTop: 12 }}>
+                  <label style={styles.label}>Company Address</label>
+                  <input
+                    type="text"
+                    disabled={!isSuperAdmin}
+                    value={localSettings.companyAddress || ''}
+                    onChange={(e) => setLocalSettings({ ...localSettings, companyAddress: e.target.value })}
+                    style={styles.input}
+                  />
+                </div>
+
+                <div style={{ ...styles.field, marginTop: 12 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                    <label style={{ ...styles.label, marginBottom: 0 }}>Standard Quotation Terms &amp; Conditions (one per line)</label>
+                    {isSuperAdmin && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setLocalSettings({
+                            ...localSettings,
+                            quotationStandardTerms: [...DEFAULT_QUOTATION_TERMS],
+                          })
+                        }
+                        style={{
+                          fontSize: 11,
+                          fontWeight: 600,
+                          color: '#A77B16',
+                          background: '#FEF9EC',
+                          border: '1px solid #E5D4A0',
+                          borderRadius: 6,
+                          padding: '4px 10px',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Reset to 7 Standard Terms
+                      </button>
+                    )}
+                  </div>
+                  <textarea
+                    rows={7}
+                    disabled={!isSuperAdmin}
+                    value={(Array.isArray(localSettings.quotationStandardTerms)
+                      ? localSettings.quotationStandardTerms
+                      : DEFAULT_QUOTATION_TERMS
+                    ).join('\n')}
+                    onChange={(e) =>
+                      setLocalSettings({
+                        ...localSettings,
+                        quotationStandardTerms: e.target.value.split('\n'),
+                      })
+                    }
+                    style={{ ...styles.input, height: 'auto', fontFamily: 'inherit', lineHeight: 1.5 }}
                   />
                 </div>
               </div>

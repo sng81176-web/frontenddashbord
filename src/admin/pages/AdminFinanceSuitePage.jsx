@@ -45,7 +45,7 @@ const NAV_TABS = [
   { id: "reports", label: "Financial Reports" },
 ];
 
-export default function AdminFinanceSuitePage({ onSwitchToBackendLedger }) {
+export default function AdminFinanceSuitePage() {
   const [activeTab, setActiveTab] = useState("dashboard");
   const [toast, setToast] = useState({ type: "", text: "" });
 
@@ -350,28 +350,6 @@ export default function AdminFinanceSuitePage({ onSwitchToBackendLedger }) {
     <AdminAppLayout
       title="Finance & Accounts"
       subtitle="Unified view of income, expenses, salaries, advances, cash & bank balances, and money flow."
-      headerActions={
-        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-          <span
-            style={{
-              fontSize: 11,
-              fontWeight: 700,
-              padding: "4px 10px",
-              borderRadius: 999,
-              background: "#FEF3C7",
-              color: "#92400E",
-              border: "1px solid #FDE68A",
-            }}
-          >
-            Frontend Session Ledger (Demo + Local State)
-          </span>
-          {onSwitchToBackendLedger && (
-            <button type="button" className="btn btn-secondary" onClick={onSwitchToBackendLedger}>
-              Live Backend Ledger
-            </button>
-          )}
-        </div>
-      }
     >
       <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
         {toast.text && (
@@ -446,20 +424,20 @@ export default function AdminFinanceSuitePage({ onSwitchToBackendLedger }) {
             )}
 
             {/* 8 Summary KPI Cards */}
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 14 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 12 }}>
               {[
-                { label: "Total Business Funds", value: metrics.totalBusinessFunds, color: "#0F172A" },
-                { label: "Total Amount Received", value: metrics.totalAmountReceived, color: "#16A34A" },
-                { label: "Total Receivables", value: metrics.totalReceivables, color: "#B45309" },
-                { label: "Total Business Expenses", value: metrics.totalBusinessExpenses, color: "#DC2626" },
-                { label: "Employee Salaries Paid", value: metrics.employeeSalariesPaid, color: "#DC2626" },
-                { label: "Total Advances Given", value: metrics.totalAdvancesGiven, color: "#B45309" },
-                { label: "Total Advances Received", value: metrics.totalAdvancesReceived, color: "#16A34A" },
-                { label: "Available Cash & Bank Balance", value: metrics.availableBalance, color: "#8A6D1B" },
+                { label: "Total Business Funds", value: metrics.totalBusinessFunds },
+                { label: "Total Amount Received", value: metrics.totalAmountReceived },
+                { label: "Total Receivables", value: metrics.totalReceivables },
+                { label: "Total Business Expenses", value: metrics.totalBusinessExpenses },
+                { label: "Employee Salaries Paid", value: metrics.employeeSalariesPaid },
+                { label: "Total Advances Given", value: metrics.totalAdvancesGiven },
+                { label: "Total Advances Received", value: metrics.totalAdvancesReceived },
+                { label: "Available Cash & Bank Balance", value: metrics.availableBalance },
               ].map((kpi) => (
-                <div key={kpi.label} style={cardStyle}>
-                  <div style={{ fontSize: 12, fontWeight: 700, color: "#64748B", marginBottom: 6 }}>{kpi.label}</div>
-                  <div style={{ fontSize: 21, fontWeight: 800, color: kpi.color }}>{formatINR(kpi.value)}</div>
+                <div key={kpi.label} style={{ ...cardStyle, padding: "13px 16px" }}>
+                  <div style={{ fontSize: 11.5, fontWeight: 700, color: "#64748B", marginBottom: 4 }}>{kpi.label}</div>
+                  <div style={{ fontSize: 16, fontWeight: 800, color: "#0F172A" }}>{formatINR(kpi.value)}</div>
                 </div>
               ))}
             </div>
@@ -490,11 +468,11 @@ export default function AdminFinanceSuitePage({ onSwitchToBackendLedger }) {
               <div style={cardStyle}>
                 <h3 style={secTitleStyle}>Payment Overview</h3>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10, fontSize: 13 }}>
-                  <div><span style={{ color: "#64748B" }}>Received Today:</span> <strong style={{ color: "#16A34A", display: "block" }}>{formatINR(metrics.paymentsReceivedToday)}</strong></div>
-                  <div><span style={{ color: "#64748B" }}>Received This Month:</span> <strong style={{ color: "#16A34A", display: "block" }}>{formatINR(metrics.paymentsReceivedThisMonth)}</strong></div>
-                  <div><span style={{ color: "#64748B" }}>Expenses Today:</span> <strong style={{ color: "#DC2626", display: "block" }}>{formatINR(metrics.expensesToday)}</strong></div>
-                  <div><span style={{ color: "#64748B" }}>Expenses This Month:</span> <strong style={{ color: "#DC2626", display: "block" }}>{formatINR(metrics.expensesThisMonth)}</strong></div>
-                  <div><span style={{ color: "#64748B" }}>Pending Client Payments:</span> <strong style={{ color: "#B45309", display: "block" }}>{formatINR(metrics.totalReceivables)}</strong></div>
+                  <div><span style={{ color: "#64748B" }}>Received Today:</span> <strong style={{ color: "#0F172A", display: "block" }}>{formatINR(metrics.paymentsReceivedToday)}</strong></div>
+                  <div><span style={{ color: "#64748B" }}>Received This Month:</span> <strong style={{ color: "#0F172A", display: "block" }}>{formatINR(metrics.paymentsReceivedThisMonth)}</strong></div>
+                  <div><span style={{ color: "#64748B" }}>Expenses Today:</span> <strong style={{ color: "#0F172A", display: "block" }}>{formatINR(metrics.expensesToday)}</strong></div>
+                  <div><span style={{ color: "#64748B" }}>Expenses This Month:</span> <strong style={{ color: "#0F172A", display: "block" }}>{formatINR(metrics.expensesThisMonth)}</strong></div>
+                  <div><span style={{ color: "#64748B" }}>Pending Client Payments:</span> <strong style={{ color: "#0F172A", display: "block" }}>{formatINR(metrics.totalReceivables)}</strong></div>
                 </div>
               </div>
             </div>
@@ -1017,7 +995,7 @@ const cardStyle = {
 
 const secTitleStyle = { margin: "0 0 12px", fontSize: 16, fontWeight: 800, color: "#0F172A" };
 const kpiLabel = { fontSize: 12, fontWeight: 700, color: "#64748B", marginBottom: 6 };
-const kpiVal = { fontSize: 20, fontWeight: 800, color: "#0F172A" };
+const kpiVal = { fontSize: 16, fontWeight: 800, color: "#0F172A" };
 const tableStyle = { width: "100%", borderCollapse: "collapse", fontSize: 13 };
 const theadRowStyle = { background: "#FBF7EE", color: "#8A6D1B" };
 const thStyle = { padding: "10px 12px", textAlign: "left", fontSize: 12, fontWeight: 700, borderBottom: "1px solid #E9E1D0", whiteSpace: "nowrap" };

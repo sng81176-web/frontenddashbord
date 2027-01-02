@@ -1,22 +1,16 @@
 import { useMemo, useState } from "react";
 import {
   ResponsiveContainer,
-  BarChart,
+  ComposedChart,
   Bar,
-  LineChart,
   Line,
-  PieChart,
-  Pie,
-  Cell,
   XAxis,
   YAxis,
   CartesianGrid,
   Tooltip,
   Legend,
 } from "recharts";
-import { formatINR } from "./financeData";
-
-const CHART_COLORS = ["#16A34A", "#DC2626", "#C49A32", "#0284C7", "#7C3AED", "#EA580C", "#0D9488"];
+import { formatINR, formatShortDate } from "./financeData";
 
 export default function FinanceCharts({ transactions }) {
   const [range, setRange] = useState("30D");
@@ -43,73 +37,85 @@ export default function FinanceCharts({ transactions }) {
     });
   }, [transactions, range, customStart, customEnd]);
 
-  const monthlyData = useMemo(() => {
+  const { chartData, totalIn, totalOut, netCashFlow } = useMemo(() => {
+    const useDaily = range === "7D" || range === "30D";
     const map = {};
+    let inSum = 0;
+    let outSum = 0;
+
     for (const tx of filteredTx) {
-      const m = String(tx.date || "").slice(0, 7) || "Unknown";
-      if (!map[m]) map[m] = { month: m, income: 0, expense: 0, net: 0 };
+      const rawDate = String(tx.date || "");
+      const key = useDaily ? (rawDate.slice(0, 10) || "Unknown") : (rawDate.slice(0, 7) || "Unknown");
+      const label = useDaily ? formatShortDate(key) : key;
+      if (!map[key]) {
+        map[key] = { key, label, moneyIn: 0, moneyOut: 0, netCashFlow: 0 };
+      }
       const amt = Number(tx.amount || 0);
-      if (tx.direction === "IN") map[m].income += amt;
-      else map[m].expense += amt;
-      map[m].net = map[m].income - map[m].expense;
+      if (tx.direction === "IN") {
+        map[key].moneyIn += amt;
+        inSum += amt;
+      } else {
+        map[key].moneyOut += amt;
+        outSum += amt;
+      }
+      map[key].netCashFlow = map[key].moneyIn - map[key].moneyOut;
     }
-    return Object.values(map).sort((a, b) => a.month.localeCompare(b.month));
-  }, [filteredTx]);
 
-  const flowSplit = useMemo(() => {
-    let inAmt = 0;
-    let outAmt = 0;
-    for (const tx of filteredTx) {
-      if (tx.direction === "IN") inAmt += Number(tx.amount || 0);
-      else outAmt += Number(tx.amount || 0);
-    }
-    return [
-      { name: "Money In", value: inAmt, color: "#16A34A" },
-      { name: "Money Out", value: outAmt, color: "#DC2626" },
-    ];
-  }, [filteredTx]);
-
-  const categoryExpenses = useMemo(() => {
-    const map = {};
-    for (const tx of filteredTx) {
-      if (tx.direction !== "OUT") continue;
-      const cat = tx.category || "Other Expenses";
-      map[cat] = (map[cat] || 0) + Number(tx.amount || 0);
-    }
-    return Object.entries(map)
-      .map(([name, amount]) => ({ name, amount }))
-      .sort((a, b) => b.amount - a.amount)
-      .slice(0, 7);
-  }, [filteredTx]);
-
-  const paymentMethods = useMemo(() => {
-    const map = {};
-    for (const tx of filteredTx) {
-      const m = tx.paymentMethod || "Other";
-      map[m] = (map[m] || 0) + Number(tx.amount || 0);
-    }
-    return Object.entries(map).map(([name, value]) => ({ name, value }));
-  }, [filteredTx]);
+    const sorted = Object.values(map).sort((a, b) => a.key.localeCompare(b.key));
+    return {
+      chartData: sorted,
+      totalIn: inSum,
+      totalOut: outSum,
+      netCashFlow: inSum - outSum,
+    };
+  }, [filteredTx, range]);
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      {/* Filter Bar */}
+    <div
+      style={{
+        width: "100%",
+        background: "#FFFFFF",
+        border: "1px solid #E9E1D0",
+        borderRadius: 12,
+        padding: "16px 18px",
+        boxShadow: "0 2px 8px rgba(15, 23, 42, 0.04)",
+        boxSizing: "border-box",
+      }}
+    >
+      {/* Single-Frame Header: Title + Inline Totals + Date Filters */}
       <div
         style={{
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
           flexWrap: "wrap",
-          gap: 10,
-          background: "#FFFFFF",
-          border: "1px solid #E9E1D0",
-          borderRadius: 12,
-          padding: "12px 16px",
+          gap: 12,
+          marginBottom: 12,
         }}
       >
-        <div style={{ fontWeight: 700, fontSize: 14, color: "#0F172A" }}>
-          Money Flow &amp; Analytics ({filteredTx.length} transactions)
+        <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 14 }}>
+          <div>
+            <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800, color: "#0F172A" }}>
+              Money Flow &amp; Analytics
+            </h3>
+            <span style={{ fontSize: 11.5, color: "#64748B" }}>
+              {filteredTx.length} transaction(s) in selected period
+            </span>
+          </div>
+
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <span style={pillStyle("#DCFCE7", "#166534")}>
+              Money In: {formatINR(totalIn)}
+            </span>
+            <span style={pillStyle("#FEE2E2", "#991B1B")}>
+              Money Out: {formatINR(totalOut)}
+            </span>
+            <span style={pillStyle("#FBF7EE", "#8A6D1B", "#E9E1D0")}>
+              Net Cash Flow: {formatINR(netCashFlow)}
+            </span>
+          </div>
         </div>
+
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
           {[
             { id: "7D", label: "Last 7 Days" },
@@ -141,14 +147,14 @@ export default function FinanceCharts({ transactions }) {
               <input
                 type="date"
                 className="form-control"
-                style={{ width: 135, padding: "4px 8px", fontSize: 12 }}
+                style={{ width: 132, padding: "4px 8px", fontSize: 12 }}
                 value={customStart}
                 onChange={(e) => setCustomStart(e.target.value)}
               />
               <input
                 type="date"
                 className="form-control"
-                style={{ width: 135, padding: "4px 8px", fontSize: 12 }}
+                style={{ width: 132, padding: "4px 8px", fontSize: 12 }}
                 value={customEnd}
                 onChange={(e) => setCustomEnd(e.target.value)}
               />
@@ -157,110 +163,57 @@ export default function FinanceCharts({ transactions }) {
         </div>
       </div>
 
-      {/* Charts Grid */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 16 }}>
-        {/* 1. Monthly Income vs Expenses */}
-        <div style={cardStyle}>
-          <h4 style={titleStyle}>Monthly Income vs Expenses</h4>
-          <div style={{ width: "100%", height: 240 }}>
-            <ResponsiveContainer>
-              <BarChart data={monthlyData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#F1ECE1" />
-                <XAxis dataKey="month" fontSize={11} />
-                <YAxis fontSize={11} />
-                <Tooltip formatter={(v) => formatINR(v)} />
-                <Legend />
-                <Bar dataKey="income" name="Money In" fill="#16A34A" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="expense" name="Money Out" fill="#DC2626" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+      {/* Unified Combined Chart: Bars (Money In, Money Out) + Line (Net Cash Flow) */}
+      {chartData.length === 0 ? (
+        <div style={{ padding: "48px 16px", textAlign: "center", color: "#64748B", fontSize: 13 }}>
+          No transaction records found for the selected date range.
         </div>
-
-        {/* 2. Cash Flow Trend */}
-        <div style={cardStyle}>
-          <h4 style={titleStyle}>Cash Flow Trend (Net)</h4>
-          <div style={{ width: "100%", height: 240 }}>
-            <ResponsiveContainer>
-              <LineChart data={monthlyData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#F1ECE1" />
-                <XAxis dataKey="month" fontSize={11} />
-                <YAxis fontSize={11} />
-                <Tooltip formatter={(v) => formatINR(v)} />
-                <Legend />
-                <Line type="monotone" dataKey="net" name="Net Cash Flow" stroke="#C49A32" strokeWidth={2.5} dot={{ r: 4 }} />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
+      ) : (
+        <div style={{ width: "100%", height: 290 }}>
+          <ResponsiveContainer>
+            <ComposedChart data={chartData} margin={{ top: 8, right: 12, left: 4, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#F1ECE1" />
+              <XAxis dataKey="label" fontSize={11} tick={{ fill: "#475569" }} />
+              <YAxis fontSize={11} tick={{ fill: "#475569" }} tickFormatter={(v) => `₹${Math.round(v / 1000)}k`} />
+              <Tooltip
+                formatter={(value, name) => [formatINR(value), name]}
+                contentStyle={{
+                  background: "#FFFFFF",
+                  border: "1px solid #E9E1D0",
+                  borderRadius: 8,
+                  fontSize: 12,
+                }}
+              />
+              <Legend wrapperStyle={{ fontSize: 12 }} />
+              <Bar dataKey="moneyIn" name="Money In" fill="#16A34A" radius={[4, 4, 0, 0]} maxBarSize={36} />
+              <Bar dataKey="moneyOut" name="Money Out" fill="#DC2626" radius={[4, 4, 0, 0]} maxBarSize={36} />
+              <Line
+                type="monotone"
+                dataKey="netCashFlow"
+                name="Net Cash Flow"
+                stroke="#C49A32"
+                strokeWidth={2.5}
+                dot={{ r: 4, fill: "#C49A32", strokeWidth: 1.5, stroke: "#FFFFFF" }}
+                activeDot={{ r: 6 }}
+              />
+            </ComposedChart>
+          </ResponsiveContainer>
         </div>
-
-        {/* 3. Money In vs Money Out */}
-        <div style={cardStyle}>
-          <h4 style={titleStyle}>Money In vs Money Out</h4>
-          <div style={{ width: "100%", height: 240 }}>
-            <ResponsiveContainer>
-              <PieChart>
-                <Pie data={flowSplit} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={52} outerRadius={82} paddingAngle={3}>
-                  {flowSplit.map((entry) => (
-                    <Cell key={entry.name} fill={entry.color} />
-                  ))}
-                </Pie>
-                <Tooltip formatter={(v) => formatINR(v)} />
-                <Legend />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-
-        {/* 4. Category-wise Expenses */}
-        <div style={cardStyle}>
-          <h4 style={titleStyle}>Category-wise Expenses</h4>
-          <div style={{ width: "100%", height: 240 }}>
-            <ResponsiveContainer>
-              <BarChart data={categoryExpenses} layout="vertical" margin={{ left: 20 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#F1ECE1" />
-                <XAxis type="number" fontSize={11} />
-                <YAxis dataKey="name" type="category" width={115} fontSize={11} />
-                <Tooltip formatter={(v) => formatINR(v)} />
-                <Bar dataKey="amount" name="Amount" fill="#DC2626" radius={[0, 4, 4, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-
-        {/* 5. Payment Method Distribution */}
-        <div style={cardStyle}>
-          <h4 style={titleStyle}>Payment Method Distribution</h4>
-          <div style={{ width: "100%", height: 240 }}>
-            <ResponsiveContainer>
-              <PieChart>
-                <Pie data={paymentMethods} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={80}>
-                  {paymentMethods.map((entry, idx) => (
-                    <Cell key={entry.name} fill={CHART_COLORS[idx % CHART_COLORS.length]} />
-                  ))}
-                </Pie>
-                <Tooltip formatter={(v) => formatINR(v)} />
-                <Legend />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-      </div>
+      )}
     </div>
   );
 }
 
-const cardStyle = {
-  background: "#FFFFFF",
-  border: "1px solid #E9E1D0",
-  borderRadius: 12,
-  padding: 16,
-  boxShadow: "0 2px 8px rgba(15, 23, 42, 0.04)",
-};
-
-const titleStyle = {
-  margin: "0 0 12px",
-  fontSize: 14,
-  fontWeight: 700,
-  color: "#0F172A",
-};
+function pillStyle(bg, color, borderColor = "transparent") {
+  return {
+    display: "inline-flex",
+    alignItems: "center",
+    padding: "4px 10px",
+    borderRadius: 999,
+    fontSize: 12,
+    fontWeight: 700,
+    background: bg,
+    color,
+    border: `1px solid ${borderColor}`,
+  };
+}
