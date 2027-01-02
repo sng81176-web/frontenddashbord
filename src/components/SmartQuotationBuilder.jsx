@@ -10,6 +10,7 @@ import {
   getMasterQuotationCompany,
   getMasterQuotationTerms,
 } from "../constants/quotationMasterTemplate";
+import { PREDEFINED_ACCESSORIES } from "../constants/predefinedAccessories";
 
 const ROOM_CATEGORIES = [
   "Modular Kitchen",
@@ -283,6 +284,7 @@ export default function SmartQuotationBuilder({
   const [accUnit, setAccUnit] = useState("Pcs");
   const [accQty, setAccQty] = useState("1");
   const [accPrice, setAccPrice] = useState("");
+  const [selectedCatalogueMap, setSelectedCatalogueMap] = useState({});
   const [accessories, setAccessories] = useState(
     Array.isArray(initialQuotation?.standaloneAccessories) ? initialQuotation.standaloneAccessories : []
   );
@@ -891,6 +893,153 @@ export default function SmartQuotationBuilder({
       {step === 3 && (
         <div>
           <div style={ui.card}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 12 }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>Accessories Catalogue</h3>
+                <span style={{ fontSize: 12, color: "#64748B" }}>Select multiple images, enter qty &amp; price manually after selecting, then click Add Selected</span>
+              </div>
+              {Object.keys(selectedCatalogueMap).length > 0 && (
+                <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                  <button
+                    type="button"
+                    style={ui.ghostBtn}
+                    onClick={() => setSelectedCatalogueMap({})}
+                  >
+                    Clear ({Object.keys(selectedCatalogueMap).length})
+                  </button>
+                  <button
+                    type="button"
+                    style={ui.goldBtn}
+                    onClick={() => {
+                      const itemsToAdd = PREDEFINED_ACCESSORIES.filter((it) => selectedCatalogueMap[it.id]).map((it) => {
+                        const cfg = selectedCatalogueMap[it.id] || {};
+                        const q = Math.max(1, parseFloat(cfg.qty) || 1);
+                        const p = Math.max(0, parseFloat(cfg.price) || 0);
+                        return {
+                          id: `${Date.now()}-${it.id}`,
+                          name: it.name,
+                          brand: accBrand,
+                          unit: it.unit || accUnit,
+                          quantity: q,
+                          price: p,
+                          total: Math.round(q * p),
+                          image: it.image,
+                          images: it.image ? [it.image] : [],
+                          photo: it.image,
+                        };
+                      });
+                      if (itemsToAdd.length > 0) {
+                        setAccessories((prev) => [...prev, ...itemsToAdd]);
+                        setSelectedCatalogueMap({});
+                      }
+                    }}
+                  >
+                    Add Selected ({Object.keys(selectedCatalogueMap).length})
+                  </button>
+                </div>
+              )}
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(165px, 1fr))", gap: 10 }}>
+              {PREDEFINED_ACCESSORIES.map((item) => {
+                const entry = selectedCatalogueMap[item.id];
+                const isSelected = Boolean(entry);
+                return (
+                  <div
+                    key={item.id}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => {
+                      setSelectedCatalogueMap((prev) => {
+                        if (prev[item.id]) {
+                          const next = { ...prev };
+                          delete next[item.id];
+                          return next;
+                        }
+                        return {
+                          ...prev,
+                          [item.id]: { qty: "1", price: item.price ? String(item.price) : "" },
+                        };
+                      });
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        e.currentTarget.click();
+                      }
+                    }}
+                    style={{
+                      textAlign: "left",
+                      padding: 8,
+                      borderRadius: 10,
+                      border: isSelected ? `2px solid ${GOLD}` : "1px solid #E2E8F0",
+                      background: isSelected ? "#FEF9EC" : "#FFFFFF",
+                      cursor: "pointer",
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: 6,
+                      position: "relative",
+                    }}
+                  >
+                    {isSelected && (
+                      <span style={{ position: "absolute", top: 12, right: 12, background: GOLD, color: "#FFFFFF", fontSize: 10.5, fontWeight: 800, padding: "2px 7px", borderRadius: 999 }}>
+                        ✓ Selected
+                      </span>
+                    )}
+                    <img
+                      src={item.image}
+                      alt={item.name}
+                      style={{ width: "100%", height: 96, objectFit: "cover", borderRadius: 6, background: "#F8FAFC" }}
+                    />
+                    <div style={{ fontSize: 12, fontWeight: 700, color: "#0F172A", lineHeight: 1.25 }}>
+                      {item.name}
+                    </div>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "auto" }}>
+                      <span style={{ fontSize: 10.5, color: "#64748B" }}>{item.category}</span>
+                      {item.price ? (
+                        <span style={{ fontSize: 11.5, fontWeight: 800, color: GOLD_DARK }}>{formatINR(item.price)}</span>
+                      ) : null}
+                    </div>
+                    {isSelected && (
+                      <div
+                        style={{ display: "grid", gridTemplateColumns: "1fr 1.4fr", gap: 6, marginTop: 4, paddingTop: 6, borderTop: "1px dashed #E5D4A0" }}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div>
+                          <label style={{ fontSize: 10, color: "#64748B", fontWeight: 700 }}>Qty</label>
+                          <input
+                            type="number"
+                            min="1"
+                            value={entry.qty}
+                            onChange={(e) => setSelectedCatalogueMap((prev) => ({
+                              ...prev,
+                              [item.id]: { ...prev[item.id], qty: e.target.value },
+                            }))}
+                            style={{ ...ui.input, padding: "4px 6px", fontSize: 11.5 }}
+                          />
+                        </div>
+                        <div>
+                          <label style={{ fontSize: 10, color: "#64748B", fontWeight: 700 }}>Price (₹)</label>
+                          <input
+                            type="number"
+                            min="0"
+                            placeholder="Enter ₹"
+                            value={entry.price}
+                            onChange={(e) => setSelectedCatalogueMap((prev) => ({
+                              ...prev,
+                              [item.id]: { ...prev[item.id], price: e.target.value },
+                            }))}
+                            style={{ ...ui.input, padding: "4px 6px", fontSize: 11.5 }}
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div style={ui.card}>
             <h3 style={{ margin: "0 0 14px", fontSize: 16, fontWeight: 800 }}>Accessories</h3>
             <div style={{ display: "grid", gridTemplateColumns: "1.4fr 1fr 1fr 0.8fr 0.8fr", gap: 12, alignItems: "start" }}>
               <div>
@@ -950,12 +1099,40 @@ export default function SmartQuotationBuilder({
               </div>
             ) : (
               accessories.map((a, idx) => (
-                <div key={idx} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", border: "1px solid #E2E8F0", borderRadius: 8, padding: "8px 12px", marginBottom: 6 }}>
-                  <div style={{ fontSize: 13 }}>
-                    <strong>{a.name}</strong> ({a.brand}) &middot; {a.quantity} {a.unit} × {formatINR(a.price)}
+                <div key={idx} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, border: "1px solid #E2E8F0", borderRadius: 8, padding: "8px 12px", marginBottom: 6 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 13 }}>
+                    {a.image || a.photo ? (
+                      <img src={a.image || a.photo} alt={a.name} style={{ width: 38, height: 38, objectFit: "cover", borderRadius: 6, border: "1px solid #E2E8F0" }} />
+                    ) : null}
+                    <div>
+                      <strong>{a.name}</strong> ({a.brand} &middot; {a.unit})
+                    </div>
                   </div>
-                  <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-                    <strong style={{ color: GOLD_DARK }}>{formatINR(a.total)}</strong>
+                  <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                    <input
+                      type="number"
+                      min="1"
+                      aria-label="Quantity"
+                      value={a.quantity}
+                      onChange={(e) => {
+                        const q = Math.max(1, parseFloat(e.target.value) || 1);
+                        setAccessories((prev) => prev.map((item, i) => (i === idx ? { ...item, quantity: q, total: Math.round(q * (Number(item.price) || 0)) } : item)));
+                      }}
+                      style={{ ...ui.input, width: 64, padding: "4px 6px", fontSize: 12 }}
+                    />
+                    <span style={{ fontSize: 12, color: "#64748B" }}>× ₹</span>
+                    <input
+                      type="number"
+                      min="0"
+                      aria-label="Price"
+                      value={a.price}
+                      onChange={(e) => {
+                        const p = Math.max(0, parseFloat(e.target.value) || 0);
+                        setAccessories((prev) => prev.map((item, i) => (i === idx ? { ...item, price: p, total: Math.round((Number(item.quantity) || 1) * p) } : item)));
+                      }}
+                      style={{ ...ui.input, width: 92, padding: "4px 6px", fontSize: 12 }}
+                    />
+                    <strong style={{ color: GOLD_DARK, minWidth: 80, textAlign: "right" }}>{formatINR(a.total)}</strong>
                     <button type="button" onClick={() => setAccessories(accessories.filter((_, i) => i !== idx))} style={{ border: "none", background: "none", color: "#DC2626", cursor: "pointer", fontWeight: 700 }}>✕</button>
                   </div>
                 </div>

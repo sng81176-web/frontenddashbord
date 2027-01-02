@@ -307,7 +307,7 @@ export function buildQuotationHtml(q) {
   );
 
   const hasAccImages = standaloneAccessories.some((acc) =>
-    (Array.isArray(acc.images) && acc.images.filter(Boolean).length > 0) || Boolean(acc.image)
+    (Array.isArray(acc.images) && acc.images.filter(Boolean).length > 0) || Boolean(acc.image || acc.photo)
   );
 
   const standaloneAccHtml =
@@ -334,7 +334,7 @@ export function buildQuotationHtml(q) {
                 (Number(acc.quantity) || 1) * (Number(acc.price) || 0);
               const allAccImages = Array.isArray(acc.images) && acc.images.length > 0
                 ? acc.images.filter(Boolean)
-                : (acc.image ? [acc.image] : []);
+                : (acc.image || acc.photo ? [acc.image || acc.photo] : []);
               const imageCellHtml = allAccImages.length === 0
                 ? ''
                 : allAccImages.length === 1
