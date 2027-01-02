@@ -2424,7 +2424,19 @@ export default function QuotationModule({
       {showCreateModal ? (
         <SmartQuotationBuilder
           initialQuotation={builderInitialQuotation}
-          nextQuoteNumber={`ARU/Q/${new Date().getFullYear()}/${String(quotations.length + 1).padStart(4, "0")}`}
+          nextQuoteNumber={(() => {
+            const yr = new Date().getFullYear();
+            const prefix = `ARU/Q/${yr}/`;
+            let maxSeq = 0;
+            for (const q of quotations) {
+              const qn = String(q?.quotationNumber || q?.quoteNumber || "");
+              if (qn.startsWith(prefix)) {
+                const n = parseInt(qn.slice(prefix.length), 10);
+                if (!Number.isNaN(n) && n > maxSeq) maxSeq = n;
+              }
+            }
+            return `${prefix}${String(Math.max(maxSeq, quotations.length) + 1).padStart(4, "0")}`;
+          })()}
           systemSettings={systemSettings}
           user={user}
           onCancel={() => {
@@ -2723,7 +2735,11 @@ export default function QuotationModule({
                 borderRadius: 12,
               }}
             >
-              <table style={styles.table}>
+              <style>{`
+                .aru-quotation-table th, .aru-quotation-table td { padding: 10px 8px !important; }
+                .aru-quotation-table th { font-size: 11px !important; white-space: nowrap; }
+              `}</style>
+              <table className="aru-quotation-table" style={styles.table}>
                 <thead>
                   <tr style={styles.thRow}>
                     <th>Quotation ID</th>
@@ -2767,10 +2783,10 @@ export default function QuotationModule({
                           )}
                         </td>
                         <td style={{ fontWeight: 600, color: "#0F172A" }}>
-                          {q.client?.name || "Homeowner"}
+                          {q.client?.name || q.customerName || q.customer?.fullName || "—"}
                         </td>
                         <td style={{ fontSize: 12.5, color: "#475569", whiteSpace: "nowrap" }}>
-                          {q.client?.phone || "—"}
+                          {q.client?.phone || q.customerPhone || (q.customer?.phone && q.customer.phone !== "—" ? q.customer.phone : "") || "—"}
                         </td>
                         <td style={{ fontSize: 12.5, color: "#334155" }}>
                           {q.projectType || q.projectTitle || "Interior Works"}
@@ -3044,7 +3060,11 @@ export default function QuotationModule({
             </div>
           ) : (
             <div className="card" style={{ overflowX: "auto" }}>
-              <table style={styles.table}>
+              <style>{`
+                .aru-quotation-table th, .aru-quotation-table td { padding: 10px 8px !important; }
+                .aru-quotation-table th { font-size: 11px !important; white-space: nowrap; }
+              `}</style>
+              <table className="aru-quotation-table" style={styles.table}>
                 <thead>
                   <tr style={styles.thRow}>
                     <th>Invoice #</th>

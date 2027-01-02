@@ -452,20 +452,26 @@ export default function SmartQuotationBuilder({
     setAccPrice("");
   };
 
-  const buildPreviewQuotationObj = () => ({
-    _id: initialQuotation?._id,
-    quotationNumber,
-    quotationDate,
-    validUntil: validityDate || undefined,
-    status: initialQuotation?.status || "Draft",
-    leadId: linkedLeadId || undefined,
-    client: {
-      name: clientName.trim(),
-      phone: clientPhone.trim(),
-      email: clientEmail.trim(),
-      address: siteAddress.trim(),
-    },
-    projectTitle: projectName.trim() || (clientName.trim() ? `${clientName.trim()} Project` : ""),
+  const buildPreviewQuotationObj = () => {
+    const selectedLead = leads.find((l) => String(l._id || l.id) === String(linkedLeadId));
+    const effectiveClientName = clientName.trim() || String(selectedLead?.name || "").trim();
+    const effectivePhone = clientPhone.trim() || String(selectedLead?.phone || "").trim();
+    const effectiveEmail = clientEmail.trim() || String(selectedLead?.email || "").trim();
+    const effectiveAddress = siteAddress.trim() || String(selectedLead?.location || selectedLead?.address || "").trim();
+    return {
+      _id: initialQuotation?._id,
+      quotationNumber,
+      quotationDate,
+      validUntil: validityDate || undefined,
+      status: initialQuotation?.status || "Draft",
+      leadId: linkedLeadId || undefined,
+      client: {
+        name: effectiveClientName,
+        phone: effectivePhone,
+        email: effectiveEmail,
+        address: effectiveAddress,
+      },
+      projectTitle: projectName.trim() || (effectiveClientName ? `${effectiveClientName} Project` : ""),
     projectType: selectedCategory,
     siteLocation: siteAddress.trim(),
     items: scopeItems,
@@ -493,11 +499,14 @@ export default function SmartQuotationBuilder({
     preparedByName: user?.name || user?.email || "ARU HOME SOLUTIONS Team",
     companyDetails: getMasterQuotationCompany(systemSettings),
     termsAndConditions: selectedTerms.length > 0 ? selectedTerms : DEFAULT_QUOTATION_TERMS,
-  });
+    };
+  };
 
   const handleSave = async (asDraft = false) => {
-    if (!clientName.trim()) {
-      alert("Client Name is required.");
+    const selectedLead = leads.find((l) => String(l._id || l.id) === String(linkedLeadId));
+    const effectiveClientName = clientName.trim() || String(selectedLead?.name || "").trim();
+    if (!effectiveClientName) {
+      alert("Please select a CRM lead or enter Client Name.");
       setStep(1);
       return;
     }
@@ -620,13 +629,13 @@ export default function SmartQuotationBuilder({
                   <option value="">Select a lead</option>
                   {leads.map((l) => (
                     <option key={l._id || l.id} value={l._id || l.id}>
-                      {l.name} ({l.phone || l.email || "Lead"})
+                      {l.name}
                     </option>
                   ))}
                 </select>
               </div>
               <div>
-                <label style={ui.label}>Client name *</label>
+                <label style={ui.label}>{linkedLeadId ? "Client name (optional — uses lead)" : "Client name *"}</label>
                 <input type="text" value={clientName} onChange={(e) => setClientName(e.target.value)} style={ui.input} placeholder="Enter client name" />
               </div>
               <div>

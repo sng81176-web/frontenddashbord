@@ -27,14 +27,15 @@ export async function renderHtmlToPdfBlob(fullHtml, filename = "document.pdf", r
   const bodyHtml = parsedDoc.body ? parsedDoc.body.innerHTML : fullHtml;
 
   const wrapper = document.createElement("div");
-  wrapper.style.position = "fixed";
-  wrapper.style.left = "-10000px";
+  wrapper.style.position = "absolute";
+  wrapper.style.left = "0";
   wrapper.style.top = "0";
   wrapper.style.width = "760px";
   wrapper.style.background = "#FFFFFF";
   wrapper.style.color = "#1E293B";
-  wrapper.style.zIndex = "-1";
-  wrapper.innerHTML = `${styleTags}<div class="${rootClassName}">${bodyHtml}</div>`;
+  wrapper.style.zIndex = "-9999";
+  wrapper.style.pointerEvents = "none";
+  wrapper.innerHTML = `${styleTags}<div class="${rootClassName}" style="width:760px;background:#FFFFFF;">${bodyHtml}</div>`;
   document.body.appendChild(wrapper);
 
   try {
@@ -97,7 +98,9 @@ export async function renderHtmlToPdfBlob(fullHtml, filename = "document.pdf", r
 
     const mod = await import("html2pdf.js");
     const html2pdf = mod.default || mod;
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
 
+    const targetEl = wrapper.querySelector(`.${rootClassName}`) || wrapper;
     const opt = {
       margin: [10, 10, 10, 10],
       filename,
@@ -107,13 +110,16 @@ export async function renderHtmlToPdfBlob(fullHtml, filename = "document.pdf", r
         useCORS: true,
         allowTaint: true,
         backgroundColor: "#FFFFFF",
+        scrollX: 0,
+        scrollY: 0,
+        windowWidth: 794,
         logging: false,
       },
       jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
       pagebreak: { mode: ["css", "legacy"] },
     };
 
-    const blob = await html2pdf().set(opt).from(wrapper).outputPdf("blob");
+    const blob = await html2pdf().set(opt).from(targetEl).outputPdf("blob");
     const base64 = await blobToBase64(blob);
     return { blob, base64, filename };
   } finally {
