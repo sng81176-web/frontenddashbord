@@ -19,7 +19,9 @@ import {
   Award,
   MapPin,
   Calendar,
+  Clock,
   Users,
+  MessageSquare,
 } from "lucide-react";
 import AdminAppLayout from "../layouts/AdminAppLayout";
 import ConfirmModal from "../../components/ConfirmModal";
@@ -29,6 +31,38 @@ import { useAuth } from "../../context/AuthContext";
 import { ERP_THEME } from "../../constants/theme";
 
 const { colors, shadows } = ERP_THEME;
+
+function getFollowUpDatePart(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function getFollowUpTimePart(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mm = String(d.getMinutes()).padStart(2, "0");
+  return `${hh}:${mm}`;
+}
+
+function combineFollowUpDateTime(dateStr, timeStr) {
+  if (!dateStr) return null;
+  const combined = new Date(`${dateStr}T${timeStr || "09:00"}`);
+  return Number.isNaN(combined.getTime()) ? dateStr : combined.toISOString();
+}
+
+function toLocalDateTimeInput(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return `${getFollowUpDatePart(iso)}T${getFollowUpTimePart(iso)}`;
+}
 
 const STAGES = [
   { key: "NEW", slug: "new-lead", label: "New Lead" },
@@ -268,7 +302,8 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
   const [wonModal, setWonModal] = useState({ open: false, lead: null, finalValue: "", loading: false });
   const [employees, setEmployees] = useState([]);
   const [assignedToFilter, setAssignedToFilter] = useState("");
-  const [assignModal, setAssignModal] = useState({ open: false, lead: null, assignedToId: "", loading: false });
+  const [assignModal, setAssignModal] = useState({ open: false, lead: null, assignedToIds: [], search: "", loading: false });
+  const [remarksModal, setRemarksModal] = useState({ open: false, lead: null, text: "", loading: false });
   const [stageSubFilter, setStageSubFilter] = useState("ALL");
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(15);
@@ -388,7 +423,7 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
       city: lead.city || lead.location || "",
       propertyDetails: lead.propertyDetails || "",
       requirement: lead.notes || lead.requirement || "",
-      nextFollowUpAt: lead.nextFollowUpAt ? new Date(lead.nextFollowUpAt).toISOString().split("T")[0] : "",
+      nextFollowUpAt: toLocalDateTimeInput(lead.nextFollowUpAt),
       leadSubStatus: lead.leadSubStatus || "Active",
     });
     setCitySearch("");
@@ -519,16 +554,19 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
     setAssignModal((p) => ({ ...p, loading: true }));
     try {
       const lid = assignModal.lead.id || assignModal.lead._id;
+      const ids = Array.isArray(assignModal.assignedToIds) ? assignModal.assignedToIds : [];
       await api.patch(`/sales-funnel/leads/${lid}/assign`, {
-        assignedToId: assignModal.assignedToId || null,
+        assignedToIds: ids,
       });
-      const emp = employees.find((x) => x.id === assignModal.assignedToId);
+      const assignedNames = employees
+        .filter((x) => ids.includes(x.id))
+        .map((x) => x.fullName);
       showToast(
-        emp
-          ? `${assignModal.lead.name} assigned to ${emp.fullName}.`
+        assignedNames.length > 0
+          ? `${assignModal.lead.name} assigned to ${assignedNames.join(", ")}.`
           : `Assignment cleared for ${assignModal.lead.name}.`
       );
-      setAssignModal({ open: false, lead: null, assignedToId: "", loading: false });
+      setAssignModal({ open: false, lead: null, assignedToIds: [], search: "", loading: false });
       fetchFunnelLeads();
     } catch (err) {
       showToast(err.response?.data?.message || "Failed to assign lead.", "error");
@@ -990,7 +1028,8 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
 
                       {activeStage === "NEW" && (() => {
                         const subMeta = LEAD_SUB_STATUSES.find((s) => s.value === (l.leadSubStatus || "Active")) || LEAD_SUB_STATUSES[0];
-                        const followVal = l.nextFollowUpAt ? new Date(l.nextFollowUpAt).toISOString().split("T")[0] : "";
+                        const followDateVal = getFollowUpDatePart(l.nextFollowUpAt);
+                        const followTimeVal = getFollowUpTimePart(l.nextFollowUpAt);
                         return (
                           <>
                             <td style={styles.td}>
@@ -998,9 +1037,19 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
                                 <Calendar size={13} color="#A77B16" />
                                 <input
                                   type="date"
-                                  value={followVal}
-                                  onChange={(e) => handleInlineMetaUpdate(l, { nextFollowUpAt: e.target.value || null })}
+                                  value={followDateVal}
+                                  onChange={(e) => handleInlineMetaUpdate(l, { nextFollowUpAt: combineFollowUpDateTime(e.target.value, followTimeVal) })}
                                   style={{ border: "none", background: "transparent", fontSize: 12, fontWeight: 600, color: colors.textPrimary, outline: "none", cursor: "pointer" }}
+                                />
+                                <span style={{ color: "#CBD5E1" }}>|</span>
+                                <Clock size={12} color="#A77B16" />
+                                <input
+                                  type="time"
+                                  value={followTimeVal}
+                                  disabled={!followDateVal}
+                                  title={followDateVal ? "Follow-up Time" : "Select a date first"}
+                                  onChange={(e) => handleInlineMetaUpdate(l, { nextFollowUpAt: combineFollowUpDateTime(followDateVal, e.target.value) })}
+                                  style={{ border: "none", background: "transparent", fontSize: 12, fontWeight: 600, color: followDateVal ? colors.textPrimary : "#94A3B8", outline: "none", cursor: followDateVal ? "pointer" : "not-allowed" }}
                                 />
                               </div>
                             </td>
@@ -1024,7 +1073,8 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
 
                       {activeStage === "QUALIFIED" && (() => {
                         const moveInVal = l.expectedMoveInDate ? new Date(l.expectedMoveInDate).toISOString().split("T")[0] : "";
-                        const followVal = l.nextFollowUpAt ? new Date(l.nextFollowUpAt).toISOString().split("T")[0] : "";
+                        const followDateVal = getFollowUpDatePart(l.nextFollowUpAt);
+                        const followTimeVal = getFollowUpTimePart(l.nextFollowUpAt);
                         return (
                           <>
                             <td style={styles.td}>
@@ -1056,9 +1106,19 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
                                 <Calendar size={13} color="#A77B16" />
                                 <input
                                   type="date"
-                                  value={followVal}
-                                  onChange={(e) => handleInlineMetaUpdate(l, { nextFollowUpAt: e.target.value || null })}
+                                  value={followDateVal}
+                                  onChange={(e) => handleInlineMetaUpdate(l, { nextFollowUpAt: combineFollowUpDateTime(e.target.value, followTimeVal) })}
                                   style={{ border: "none", background: "transparent", fontSize: 12, fontWeight: 600, color: colors.textPrimary, outline: "none", cursor: "pointer" }}
+                                />
+                                <span style={{ color: "#CBD5E1" }}>|</span>
+                                <Clock size={12} color="#A77B16" />
+                                <input
+                                  type="time"
+                                  value={followTimeVal}
+                                  disabled={!followDateVal}
+                                  title={followDateVal ? "Follow-up Time" : "Select a date first"}
+                                  onChange={(e) => handleInlineMetaUpdate(l, { nextFollowUpAt: combineFollowUpDateTime(followDateVal, e.target.value) })}
+                                  style={{ border: "none", background: "transparent", fontSize: 12, fontWeight: 600, color: followDateVal ? colors.textPrimary : "#94A3B8", outline: "none", cursor: followDateVal ? "pointer" : "not-allowed" }}
                                 />
                               </div>
                             </td>
@@ -1391,15 +1451,51 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
                                 setAssignModal({
                                   open: true,
                                   lead: l,
-                                  assignedToId: l.assignedToId || "",
+                                  assignedToIds: Array.isArray(l.assignedToIds) && l.assignedToIds.length > 0
+                                    ? l.assignedToIds
+                                    : l.assignedToId
+                                      ? [l.assignedToId]
+                                      : [],
+                                  search: "",
                                   loading: false,
                                 })
                               }
                               title={l.assignedToName ? `Assigned to ${l.assignedToName}` : "Assign Lead"}
                             >
-                              <UserPlus size={13} /> {l.assignedToName ? `Assigned (${l.assignedToName.split(" ")[0]})` : "Assign"}
+                              <UserPlus size={13} />{" "}
+                              {Array.isArray(l.assignedToList) && l.assignedToList.length > 1
+                                ? `Assigned (${l.assignedToList[0].fullName.split(" ")[0]} +${l.assignedToList.length - 1})`
+                                : l.assignedToName
+                                  ? `Assigned (${l.assignedToName.split(" ")[0]})`
+                                  : "Assign"}
                             </button>
                           )}
+                          <button
+                            type="button"
+                            className="btn btn-secondary"
+                            style={{
+                              ...styles.smBtn,
+                              ...(l.notes || l.requirement
+                                ? { background: "#FEF9EC", borderColor: "#D4AF37", color: "#8A6D1B" }
+                                : {}),t
+                            }}
+                            onClick={() =>
+                              setRemarksModal({
+                                open: true,
+                                lead: l,
+                                text: "",
+                                loading: false,
+                              })
+                            }
+                            title={l.notes || l.requirement || "Add / View Remarks"}
+                          >
+                            <MessageSquare size={13} />{" "}
+                            {Array.isArray(l.remarksHistory) && l.remarksHistory.length > 0
+                              ? `Remarks (${l.remarksHistory.length})`
+                              : l.notes || l.requirement
+                                ? "Remarks ✓"
+                                : "Remarks"}
+                          </button>
                           {PREVIOUS_STAGE[activeStage] && (
                             <button
                               type="button"
@@ -1493,15 +1589,51 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
                                   setAssignModal({
                                     open: true,
                                     lead: l,
-                                    assignedToId: l.assignedToId || "",
+                                    assignedToIds: Array.isArray(l.assignedToIds) && l.assignedToIds.length > 0
+                                      ? l.assignedToIds
+                                      : l.assignedToId
+                                        ? [l.assignedToId]
+                                        : [],
+                                    search: "",
                                     loading: false,
                                   })
                                 }
                                 title={l.assignedToName ? `Assigned to ${l.assignedToName}` : "Assign Lead"}
                               >
-                                <UserPlus size={13} /> {l.assignedToName ? `Assigned (${l.assignedToName.split(" ")[0]})` : "Assign"}
+                                <UserPlus size={13} />{" "}
+                                {Array.isArray(l.assignedToList) && l.assignedToList.length > 1
+                                  ? `Assigned (${l.assignedToList[0].fullName.split(" ")[0]} +${l.assignedToList.length - 1})`
+                                  : l.assignedToName
+                                    ? `Assigned (${l.assignedToName.split(" ")[0]})`
+                                    : "Assign"}
                               </button>
                             )}
+                            <button
+                              type="button"
+                              className="btn btn-secondary"
+                              style={{
+                                ...styles.smBtn,
+                                ...(l.notes || l.requirement
+                                  ? { background: "#FEF9EC", borderColor: "#D4AF37", color: "#8A6D1B" }
+                                  : {}),
+                              }}
+                              onClick={() =>
+                                setRemarksModal({
+                                  open: true,
+                                  lead: l,
+                                  text: "",
+                                  loading: false,
+                                })
+                              }
+                              title={l.notes || l.requirement || "Add / View Remarks"}
+                            >
+                              <MessageSquare size={13} />{" "}
+                              {Array.isArray(l.remarksHistory) && l.remarksHistory.length > 0
+                                ? `Remarks (${l.remarksHistory.length})`
+                                : l.notes || l.requirement
+                                  ? "Remarks ✓"
+                                  : "Remarks"}
+                            </button>
                             {PREVIOUS_STAGE[activeStage] && (
                               <button
                                 type="button"
@@ -1758,8 +1890,8 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
                 style={styles.input}
               />
               <input
-                type="date"
-                title="Next Follow-up Date"
+                type="datetime-local"
+                title="Next Follow-up Date & Time"
                 value={leadForm.nextFollowUpAt}
                 onChange={(e) => setLeadForm({ ...leadForm, nextFollowUpAt: e.target.value })}
                 style={styles.input}
@@ -1817,6 +1949,27 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
               {viewLead.presentationDetails && (
                 <div><strong>Presentation:</strong> {viewLead.presentationDetails.name}</div>
               )}
+              {Array.isArray(viewLead.remarksHistory) && viewLead.remarksHistory.length > 0 && (
+                <div style={{ marginTop: 12, paddingTop: 10, borderTop: `1px solid ${colors.border}` }}>
+                  <strong style={{ display: "block", marginBottom: 6 }}>Remarks &amp; Activity History:</strong>
+                  <div style={{ maxHeight: 190, overflowY: "auto", display: "flex", flexDirection: "column", gap: 6 }}>
+                    {viewLead.remarksHistory.map((h, idx) => (
+                      <div key={h.id || idx} style={{ padding: "6px 10px", borderRadius: 8, background: "#FFFDF7", border: `1px solid ${colors.border}`, fontSize: 12 }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontWeight: 700, color: "#0F172A" }}>
+                          <span>{h.changedBy || "Team Member"}</span>
+                          <span style={{ color: "#8A6D1B" }}>
+                            {STAGES.find((s) => s.key === h.toStage)?.label || h.toStage}
+                          </span>
+                        </div>
+                        <div style={{ color: "#334155", marginTop: 2 }}>{h.notes || "—"}</div>
+                        <div style={{ fontSize: 11, color: colors.textMuted, marginTop: 2 }}>
+                          {h.createdAt ? new Date(h.createdAt).toLocaleString("en-IN") : ""}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
             <div style={styles.modalFooter}>
               <button type="button" className="btn btn-secondary" onClick={() => setViewLead(null)}>Close</button>
@@ -1847,6 +2000,126 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
               <button type="submit" className="btn btn-primary" disabled={floorPlanModal.loading}>
                 {floorPlanModal.loading ? "Uploading..." : "Upload & Move Stage"}
               </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Remarks & History Modal */}
+      {remarksModal.open && (
+        <div style={styles.modalBackdrop}>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!remarksModal.lead || !remarksModal.text.trim()) return;
+              setRemarksModal((p) => ({ ...p, loading: true }));
+              try {
+                const lid = remarksModal.lead.id || remarksModal.lead._id;
+                const res = await api.post(`/sales-funnel/leads/${lid}/remarks`, {
+                  notes: remarksModal.text.trim(),
+                });
+                const updatedLead = res.data?.lead || res.data?.data;
+                if (updatedLead) {
+                  setLeads((prev) =>
+                    prev.map((item) => ((item.id || item._id) === lid ? updatedLead : item))
+                  );
+                }
+                showToast("Remark saved with user & stage history.");
+                setRemarksModal((p) => ({
+                  ...p,
+                  lead: updatedLead || p.lead,
+                  text: "",
+                  loading: false,
+                }));
+              } catch (err) {
+                showToast(err.response?.data?.message || "Failed to save remark.", "error");
+                setRemarksModal((p) => ({ ...p, loading: false }));
+              }
+            }}
+            style={{ ...styles.modalCard, maxWidth: 560, width: "94%" }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <h3 style={styles.modalTitle}>Remarks — {remarksModal.lead?.name}</h3>
+              <button
+                type="button"
+                onClick={() => setRemarksModal({ open: false, lead: null, text: "", loading: false })}
+                style={{ border: "none", background: "none", fontSize: 18, cursor: "pointer" }}
+              >
+                ✕
+              </button>
+            </div>
+            <div style={{ fontSize: 12, color: colors.textMuted, marginBottom: 4 }}>
+              Current Status:{" "}
+              <strong>
+                {STAGES.find((s) => s.key === remarksModal.lead?.status)?.label || remarksModal.lead?.status}
+              </strong>
+            </div>
+            <textarea
+              rows={3}
+              required
+              placeholder="Add new remark / discussion note..."
+              value={remarksModal.text}
+              onChange={(e) => setRemarksModal((p) => ({ ...p, text: e.target.value }))}
+              style={styles.input}
+            />
+            <div style={styles.modalFooter}>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setRemarksModal({ open: false, lead: null, text: "", loading: false })}
+              >
+                Close
+              </button>
+              <button type="submit" className="btn btn-primary" disabled={remarksModal.loading}>
+                {remarksModal.loading ? "Saving..." : "Add Remark"}
+              </button>
+            </div>
+
+            <div style={{ marginTop: 14, paddingTop: 12, borderTop: `1px solid ${colors.border}` }}>
+              <div style={{ fontSize: 12.5, fontWeight: 700, color: "#0F172A", marginBottom: 8 }}>
+                Remarks History ({remarksModal.lead?.remarksHistory?.length || 0})
+              </div>
+              {(!remarksModal.lead?.remarksHistory || remarksModal.lead.remarksHistory.length === 0) ? (
+                <div style={{ fontSize: 12, color: colors.textMuted, padding: "8px 0" }}>
+                  No remarks recorded yet.
+                </div>
+              ) : (
+                <div style={{ maxHeight: 220, overflowY: "auto", display: "flex", flexDirection: "column", gap: 8 }}>
+                  {remarksModal.lead.remarksHistory.map((h, idx) => (
+                    <div
+                      key={h.id || idx}
+                      style={{
+                        padding: "8px 10px",
+                        borderRadius: 8,
+                        background: "#FFFDF7",
+                        border: `1px solid ${colors.border}`,
+                        fontSize: 12,
+                      }}
+                    >
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                        <strong style={{ color: "#0F172A" }}>{h.changedBy || "Team Member"}</strong>
+                        <span
+                          style={{
+                            fontSize: 11,
+                            fontWeight: 700,
+                            color: "#8A6D1B",
+                            background: "#FEF9EC",
+                            border: "1px solid #E5D4A0",
+                            padding: "2px 8px",
+                            borderRadius: 999,
+                          }}
+                        >
+                          {STAGES.find((s) => s.key === h.toStage)?.label || h.toStage}
+                        </span>
+                      </div>
+                      <div style={{ color: "#334155", marginTop: 4 }}>{h.notes || "—"}</div>
+                      <div style={{ fontSize: 11, color: colors.textMuted, marginTop: 3 }}>
+                        {h.createdAt ? new Date(h.createdAt).toLocaleString("en-IN") : ""}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </form>
         </div>
@@ -1930,68 +2203,107 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
       {/* Assign Lead Modal (Super Admin Only) */}
       {isSuper && assignModal.open && (
         <div style={styles.modalBackdrop}>
-          <form onSubmit={handleAssignLead} style={styles.modalCard}>
-            <h3 style={styles.modalTitle}>Assign Lead — {assignModal.lead?.name}</h3>
+          <form onSubmit={handleAssignLead} style={{ ...styles.modalCard, maxWidth: 520, width: "94%" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <h3 style={styles.modalTitle}>Assign Lead — {assignModal.lead?.name}</h3>
+              <span style={{ fontSize: 12, fontWeight: 700, color: "#8A6D1B", background: "#FEF9EC", border: "1px solid #E5D4A0", borderRadius: 999, padding: "2px 10px" }}>
+                {assignModal.assignedToIds.length} selected
+              </span>
+            </div>
             <p style={{ fontSize: 12.5, color: colors.textMuted, margin: "0 0 8px 0" }}>
-              Select a team member to assign this lead to, or choose Unassigned to clear.
+              Select one or multiple team members to assign this lead to. Every selected employee will see this lead in their Sales Funnel.
             </p>
-            <select
-              value={assignModal.assignedToId}
-              onChange={(e) => setAssignModal((p) => ({ ...p, assignedToId: e.target.value }))}
-              style={styles.input}
-            >
-              <option value="">-- Unassigned --</option>
-              {employees.map((emp) => (
-                <option key={emp.id} value={emp.id}>
-                  {emp.fullName}
-                  {emp.role ? ` — ${emp.role}` : ""}
-                  {emp.designation ? ` (${emp.designation})` : ""}
-                </option>
-              ))}
-            </select>
-            {(() => {
-              const selectedEmp = employees.find((e) => e.id === assignModal.assignedToId);
-              if (!selectedEmp?.email) return null;
-              const accessLink = `${window.location.origin}/admin/login?invite=${btoa(selectedEmp.email)}&redirect=/admin/sales-funnel`;
-              return (
-                <div
-                  style={{
-                    marginTop: 8,
-                    marginBottom: 8,
-                    padding: "10px 12px",
-                    borderRadius: 10,
-                    background: "#FFFDF7",
-                    border: `1px solid ${colors.border}`,
-                    fontSize: 12,
-                  }}
+            <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
+              <input
+                type="text"
+                placeholder="Search employee by name or role..."
+                value={assignModal.search || ""}
+                onChange={(e) => setAssignModal((p) => ({ ...p, search: e.target.value }))}
+                style={{ ...styles.input, flex: 1 }}
+              />
+              {assignModal.assignedToIds.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  style={styles.smBtn}
+                  onClick={() => setAssignModal((p) => ({ ...p, assignedToIds: [] }))}
                 >
-                  <div style={{ fontWeight: 700, color: "#8A6D1B", marginBottom: 4 }}>
-                    Assignee Login & Access Link ({selectedEmp.fullName})
-                  </div>
-                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                    <span style={{ color: colors.textMuted, wordBreak: "break-all", flex: 1 }}>
-                      {accessLink}
-                    </span>
-                    <button
-                      type="button"
-                      className="btn btn-secondary"
-                      style={styles.smBtn}
-                      onClick={() => {
-                        navigator.clipboard?.writeText(accessLink);
-                        showToast(`Access link copied for ${selectedEmp.fullName}.`);
+                  Clear All
+                </button>
+              )}
+            </div>
+            <div style={{ maxHeight: 240, overflowY: "auto", border: `1px solid ${colors.border}`, borderRadius: 10, padding: 6, background: "#FFFDF7" }}>
+              {employees
+                .filter((emp) => {
+                  const q = String(assignModal.search || "").trim().toLowerCase();
+                  if (!q) return true;
+                  return (
+                    String(emp.fullName || "").toLowerCase().includes(q) ||
+                    String(emp.role || "").toLowerCase().includes(q) ||
+                    String(emp.designation || "").toLowerCase().includes(q)
+                  );
+                })
+                .map((emp) => {
+                  const checked = assignModal.assignedToIds.includes(emp.id);
+                  return (
+                    <label
+                      key={emp.id}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: 10,
+                        padding: "7px 10px",
+                        borderRadius: 8,
+                        cursor: "pointer",
+                        background: checked ? "#FEF3C7" : "transparent",
+                        marginBottom: 2,
                       }}
                     >
-                      Copy Link
-                    </button>
-                  </div>
-                </div>
-              );
-            })()}
+                      <span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) => {
+                            const isChecked = e.target.checked;
+                            setAssignModal((p) => ({
+                              ...p,
+                              assignedToIds: isChecked
+                                ? [...new Set([...p.assignedToIds, emp.id])]
+                                : p.assignedToIds.filter((id) => id !== emp.id),
+                            }));
+                          }}
+                        />
+                        <span>
+                          <strong>{emp.fullName}</strong>
+                          {emp.role ? ` — ${emp.role}` : ""}
+                          {emp.designation ? ` (${emp.designation})` : ""}
+                        </span>
+                      </span>
+                      {emp.email && checked && (
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          style={styles.xsBtn}
+                          onClick={(ev) => {
+                            ev.preventDefault();
+                            const accessLink = `${window.location.origin}/admin/login?invite=${btoa(emp.email)}&redirect=/admin/sales-funnel`;
+                            navigator.clipboard?.writeText(accessLink);
+                            showToast(`Access link copied for ${emp.fullName}.`);
+                          }}
+                        >
+                          Copy Link
+                        </button>
+                      )}
+                    </label>
+                  );
+                })}
+            </div>
             <div style={styles.modalFooter}>
               <button
                 type="button"
                 className="btn btn-secondary"
-                onClick={() => setAssignModal({ open: false, lead: null, assignedToId: "", loading: false })}
+                onClick={() => setAssignModal({ open: false, lead: null, assignedToIds: [], search: "", loading: false })}
               >
                 Cancel
               </button>
