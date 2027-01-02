@@ -501,9 +501,9 @@ export default function AdminFinanceSuitePage() {
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 14 }}>
               <div style={cardStyle}><div style={kpiLabel}>Opening Balance</div><div style={kpiVal}>{formatINR(metrics.openingBalance)}</div></div>
-              <div style={cardStyle}><div style={kpiLabel}>Total Money In</div><div style={{ ...kpiVal, color: "#16A34A" }}>{formatINR(metrics.totalMoneyIn)}</div></div>
-              <div style={cardStyle}><div style={kpiLabel}>Total Money Out</div><div style={{ ...kpiVal, color: "#DC2626" }}>{formatINR(metrics.totalMoneyOut)}</div></div>
-              <div style={cardStyle}><div style={kpiLabel}>Net Cash Flow</div><div style={{ ...kpiVal, color: metrics.netCashFlow >= 0 ? "#16A34A" : "#DC2626" }}>{formatINR(metrics.netCashFlow)}</div></div>
+              <div style={cardStyle}><div style={kpiLabel}>Total Money In</div><div style={{ ...kpiVal, color: "#0F172A" }}>{formatINR(metrics.totalMoneyIn)}</div></div>
+              <div style={cardStyle}><div style={kpiLabel}>Total Money Out</div><div style={{ ...kpiVal, color: "#0F172A" }}>{formatINR(metrics.totalMoneyOut)}</div></div>
+              <div style={cardStyle}><div style={kpiLabel}>Net Cash Flow</div><div style={{ ...kpiVal, color: "#0F172A" }}>{formatINR(metrics.netCashFlow)}</div></div>
               <div style={cardStyle}><div style={kpiLabel}>Closing Balance</div><div style={{ ...kpiVal, color: "#8A6D1B" }}>{formatINR(metrics.closingBalance)}</div></div>
             </div>
             <FinanceCharts transactions={transactions} />
@@ -541,7 +541,7 @@ export default function AdminFinanceSuitePage() {
                       <td style={tdStyle}><strong>{inc.party}</strong></td>
                       <td style={tdStyle}>{inc.projectName || "—"}</td>
                       <td style={tdStyle}>{inc.invoiceNumber || "—"}</td>
-                      <td style={{ ...tdStyle, color: "#16A34A", fontWeight: 700 }}>{formatINR(inc.amount)}</td>
+                      <td style={{ ...tdStyle, color: "#0F172A", fontWeight: 700 }}>{formatINR(inc.amount)}</td>
                       <td style={tdStyle}>{formatShortDate(inc.date)}</td>
                       <td style={tdStyle}>{inc.paymentMethod}</td>
                       <td style={tdStyle}><span style={badgeStyle("#DCFCE7", "#166534")}>{inc.status}</span></td>
@@ -616,7 +616,7 @@ export default function AdminFinanceSuitePage() {
                       <td style={tdStyle}><strong>{exp.title}</strong></td>
                       <td style={tdStyle}>{exp.category}</td>
                       <td style={tdStyle}>{formatShortDate(exp.date)}</td>
-                      <td style={{ ...tdStyle, color: "#DC2626", fontWeight: 700 }}>{formatINR(exp.amount)}</td>
+                      <td style={{ ...tdStyle, color: "#0F172A", fontWeight: 700 }}>{formatINR(exp.amount)}</td>
                       <td style={tdStyle}>{exp.paidBy || "—"}</td>
                       <td style={tdStyle}>{exp.paymentMethod}</td>
                       <td style={tdStyle}><span style={badgeStyle(exp.status === "Approved" ? "#DCFCE7" : "#FEF3C7", exp.status === "Approved" ? "#166534" : "#92400E")}>{exp.status}</span></td>
@@ -706,7 +706,7 @@ export default function AdminFinanceSuitePage() {
                         <td style={tdStyle}><strong>{p.clientName}</strong></td>
                         <td style={tdStyle}>{p.projectName}</td>
                         <td style={tdStyle}>{formatINR(p.totalAmount)}</td>
-                        <td style={{ ...tdStyle, color: "#16A34A", fontWeight: 700 }}>{formatINR(p.previouslyReceived)}</td>
+                        <td style={{ ...tdStyle, color: "#0F172A", fontWeight: 700 }}>{formatINR(p.previouslyReceived)}</td>
                         <td style={{ ...tdStyle, color: "#B45309", fontWeight: 700 }}>{formatINR(rem)}</td>
                         <td style={tdStyle}>
                           <button type="button" className="btn btn-primary btn-sm" disabled={rem <= 0} onClick={() => setReceiveModalOpen(true)}>
@@ -729,7 +729,7 @@ export default function AdminFinanceSuitePage() {
               <div>
                 <h3 style={{ ...secTitleStyle, margin: 0 }}>Employee Salary Management</h3>
                 <div style={{ fontSize: 12, color: "#64748B", marginTop: 4 }}>
-                  Paid: <strong style={{ color: "#16A34A" }}>{formatINR(metrics.employeeSalariesPaid)}</strong> • Pending:{" "}
+                  Paid: <strong style={{ color: "#0F172A" }}>{formatINR(metrics.employeeSalariesPaid)}</strong> • Pending:{" "}
                   <strong style={{ color: "#B45309" }}>{formatINR(metrics.pendingSalaries)}</strong>
                 </div>
               </div>
@@ -800,8 +800,8 @@ export default function AdminFinanceSuitePage() {
                 <h3 style={{ ...secTitleStyle, margin: 0 }}>Employee &amp; Vendor Advance Management</h3>
                 <div style={{ fontSize: 12, color: "#64748B", marginTop: 4 }}>
                   Given: <strong>{formatINR(metrics.totalAdvancesGiven)}</strong> • Recovered:{" "}
-                  <strong style={{ color: "#16A34A" }}>{formatINR(metrics.totalAdvancesReceived)}</strong> • Remaining:{" "}
-                  <strong style={{ color: "#DC2626" }}>{formatINR(metrics.remainingRecoverableAdvance)}</strong>
+                  <strong style={{ color: "#0F172A" }}>{formatINR(metrics.totalAdvancesReceived)}</strong> • Remaining:{" "}
+                  <strong style={{ color: "#0F172A" }}>{formatINR(metrics.remainingRecoverableAdvance)}</strong>
                 </div>
               </div>
               <button type="button" className="btn btn-primary" onClick={() => setAdvanceModal({ open: true, mode: "give", advanceTx: null })}>
@@ -833,8 +833,8 @@ export default function AdminFinanceSuitePage() {
                         <td style={tdStyle}>{formatShortDate(a.date)}</td>
                         <td style={tdStyle}>{a.reason || a.description || "—"}</td>
                         <td style={tdStyle}>{formatINR(a.amount)}</td>
-                        <td style={{ ...tdStyle, color: "#16A34A", fontWeight: 700 }}>{formatINR(a.recoveredAmount || 0)}</td>
-                        <td style={{ ...tdStyle, color: "#DC2626", fontWeight: 700 }}>{formatINR(rem)}</td>
+                        <td style={{ ...tdStyle, color: "#0F172A", fontWeight: 700 }}>{formatINR(a.recoveredAmount || 0)}</td>
+                        <td style={{ ...tdStyle, color: "#0F172A", fontWeight: 700 }}>{formatINR(rem)}</td>
                         <td style={tdStyle}><span style={badgeStyle("#FEF3C7", "#92400E")}>{a.status}</span></td>
                         <td style={tdStyle}>
                           <button type="button" className="btn btn-primary btn-sm" disabled={rem <= 0} onClick={() => setAdvanceModal({ open: true, mode: "recover", advanceTx: a })}>
@@ -957,14 +957,14 @@ function TransactionTable({ rows, onView, onDelete }) {
                   <td style={tdStyle}>{tx.id}</td>
                   <td style={tdStyle}>{formatShortDate(tx.date)}</td>
                   <td style={tdStyle}>
-                    <span style={badgeStyle(isIn ? "#DCFCE7" : "#FEE2E2", isIn ? "#166534" : "#991B1B")}>
+                    <span style={badgeStyle("#FBF7EE", "#0F172A")}>
                       {isIn ? "▲ " : "▼ "}{tx.type}
                     </span>
                   </td>
                   <td style={tdStyle}><strong>{tx.title}</strong></td>
                   <td style={tdStyle}>{tx.party || "—"}</td>
                   <td style={tdStyle}>{tx.category}</td>
-                  <td style={{ ...tdStyle, fontWeight: 800, color: isIn ? "#16A34A" : "#DC2626" }}>
+                  <td style={{ ...tdStyle, fontWeight: 800, color: "#0F172A" }}>
                     {isIn ? "+" : "-"}{formatINR(tx.amount)}
                   </td>
                   <td style={tdStyle}>{tx.paymentMethod}</td>
