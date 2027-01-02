@@ -1477,7 +1477,7 @@ export default function AdminSalesFunnelPage({ initialStage = "NEW" }) {
                               ...styles.smBtn,
                               ...(l.notes || l.requirement
                                 ? { background: "#FEF9EC", borderColor: "#D4AF37", color: "#8A6D1B" }
-                                : {}),t
+                                : {}),
                             }}
                             onClick={() =>
                               setRemarksModal({
