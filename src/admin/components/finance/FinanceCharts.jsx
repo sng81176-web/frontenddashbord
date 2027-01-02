@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
 import {
   ResponsiveContainer,
-  ComposedChart,
+  BarChart,
   Bar,
-  Line,
+  LabelList,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -11,6 +11,22 @@ import {
   Legend,
 } from "recharts";
 import { formatINR, formatShortDate } from "./financeData";
+
+function formatCompactAxis(v) {
+  const n = Number(v || 0);
+  if (n === 0) return "0";
+  if (Math.abs(n) >= 100000) return `₹${(n / 100000).toFixed(n % 100000 === 0 ? 0 : 1)}L`;
+  if (Math.abs(n) >= 1000) return `₹${Math.round(n / 1000)}k`;
+  return `₹${n}`;
+}
+
+function formatBarLabel(v) {
+  const n = Number(v || 0);
+  if (n <= 0) return "";
+  if (n >= 100000) return `${(n / 100000).toFixed(n % 100000 === 0 ? 0 : 1)}L`;
+  if (n >= 1000) return `${Math.round(n / 1000)}k`;
+  return `${Math.round(n)}`;
+}
 
 export default function FinanceCharts({ transactions }) {
   const [range, setRange] = useState("30D");
@@ -77,7 +93,7 @@ export default function FinanceCharts({ transactions }) {
         background: "#FFFFFF",
         border: "1px solid #E9E1D0",
         borderRadius: 12,
-        padding: "16px 18px",
+        padding: "14px 12px",
         boxShadow: "0 2px 8px rgba(15, 23, 42, 0.04)",
         boxSizing: "border-box",
       }}
@@ -104,13 +120,13 @@ export default function FinanceCharts({ transactions }) {
           </div>
 
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <span style={pillStyle("#DCFCE7", "#166534")}>
+            <span style={pillStyle("#DCFCE7", "#0F172A")}>
               Money In: {formatINR(totalIn)}
             </span>
-            <span style={pillStyle("#FEE2E2", "#991B1B")}>
+            <span style={pillStyle("#FEE2E2", "#0F172A")}>
               Money Out: {formatINR(totalOut)}
             </span>
-            <span style={pillStyle("#FBF7EE", "#8A6D1B", "#E9E1D0")}>
+            <span style={pillStyle("#FBF7EE", "#0F172A", "#E9E1D0")}>
               Net Cash Flow: {formatINR(netCashFlow)}
             </span>
           </div>
@@ -163,7 +179,7 @@ export default function FinanceCharts({ transactions }) {
         </div>
       </div>
 
-      {/* Unified Combined Chart: Bars (Money In, Money Out) + Line (Net Cash Flow) */}
+      {/* Clean Grouped Bar Chart matching ARU Gold / Cream UI */}
       {chartData.length === 0 ? (
         <div style={{ padding: "48px 16px", textAlign: "center", color: "#64748B", fontSize: 13 }}>
           No transaction records found for the selected date range.
@@ -171,32 +187,43 @@ export default function FinanceCharts({ transactions }) {
       ) : (
         <div style={{ width: "100%", height: 290 }}>
           <ResponsiveContainer>
-            <ComposedChart data={chartData} margin={{ top: 8, right: 12, left: 4, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#F1ECE1" />
-              <XAxis dataKey="label" fontSize={11} tick={{ fill: "#475569" }} />
-              <YAxis fontSize={11} tick={{ fill: "#475569" }} tickFormatter={(v) => `₹${Math.round(v / 1000)}k`} />
+            <BarChart data={chartData} margin={{ top: 22, right: 4, left: 0, bottom: 0 }} barGap={4} barCategoryGap="12%">
+              <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="#E9E1D0" />
+              <XAxis
+                dataKey="label"
+                fontSize={12}
+                axisLine={false}
+                tickLine={false}
+                padding={{ left: 0, right: 0 }}
+                tick={{ fill: "#0F172A", fontWeight: 500 }}
+              />
+              <YAxis
+                width={42}
+                fontSize={11.5}
+                axisLine={false}
+                tickLine={false}
+                tick={{ fill: "#0F172A" }}
+                tickFormatter={formatCompactAxis}
+              />
               <Tooltip
+                cursor={{ fill: "rgba(197, 142, 30, 0.06)" }}
                 formatter={(value, name) => [formatINR(value), name]}
                 contentStyle={{
                   background: "#FFFFFF",
                   border: "1px solid #E9E1D0",
                   borderRadius: 8,
                   fontSize: 12,
+                  color: "#0F172A",
                 }}
               />
-              <Legend wrapperStyle={{ fontSize: 12 }} />
-              <Bar dataKey="moneyIn" name="Money In" fill="#16A34A" radius={[4, 4, 0, 0]} maxBarSize={36} />
-              <Bar dataKey="moneyOut" name="Money Out" fill="#DC2626" radius={[4, 4, 0, 0]} maxBarSize={36} />
-              <Line
-                type="monotone"
-                dataKey="netCashFlow"
-                name="Net Cash Flow"
-                stroke="#C49A32"
-                strokeWidth={2.5}
-                dot={{ r: 4, fill: "#C49A32", strokeWidth: 1.5, stroke: "#FFFFFF" }}
-                activeDot={{ r: 6 }}
-              />
-            </ComposedChart>
+              <Legend wrapperStyle={{ fontSize: 12, paddingTop: 6, color: "#0F172A" }} />
+              <Bar dataKey="moneyOut" name="Money Out" fill="#E8DFC8" radius={[6, 6, 0, 0]} maxBarSize={52}>
+                <LabelList dataKey="moneyOut" position="top" formatter={formatBarLabel} style={{ fill: "#0F172A", fontSize: 11, fontWeight: 600 }} />
+              </Bar>
+              <Bar dataKey="moneyIn" name="Money In" fill="#C58E1E" radius={[6, 6, 0, 0]} maxBarSize={52}>
+                <LabelList dataKey="moneyIn" position="top" formatter={formatBarLabel} style={{ fill: "#0F172A", fontSize: 11, fontWeight: 700 }} />
+              </Bar>
+            </BarChart>
           </ResponsiveContainer>
         </div>
       )}
