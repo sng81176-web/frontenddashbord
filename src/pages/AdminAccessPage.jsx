@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { io } from "socket.io-client";
+import { useEffect, useMemo, useDeferredValue, useState } from "react";
+import { getSharedSocket } from "../services/socket";
 import LoadingSpinner from "../components/LoadingSpinner";
 import { useAuth } from "../context/AuthContext";
 import AdminAppLayout from "../admin/layouts/AdminAppLayout";
@@ -149,10 +149,9 @@ export default function AdminAccessPage() {
       fetchAdminUsers();
 
       let socket;
+      const handleUpdate = () => fetchAdminUsers();
       try {
-        socket = io(SOCKET_URL, { autoConnect: true, reconnectionAttempts: 5 });
-
-        const handleUpdate = () => fetchAdminUsers();
+        socket = getSharedSocket();
         socket.on("user_registered", handleUpdate);
         socket.on("dashboard_updated", handleUpdate);
         socket.on("employee_updated", handleUpdate);
@@ -161,7 +160,11 @@ export default function AdminAccessPage() {
       }
 
       return () => {
-        if (socket) socket.disconnect();
+        if (socket) {
+          socket.off("user_registered", handleUpdate);
+          socket.off("dashboard_updated", handleUpdate);
+          socket.off("employee_updated", handleUpdate);
+        }
       };
     }
   }, [isAdminUser]);
@@ -434,61 +437,81 @@ export default function AdminAccessPage() {
     }
   };
 
-  const adminUsers = users.filter((u) => {
-    const r = (u.role || "").toUpperCase();
-    const isPanelAllowed =
-      u.isAdminPanelEnabled === true ||
-      r === "SUPER_ADMIN" ||
-      u.email === "admin@aruhomessolution.com";
+  const deferredSearchTerm = useDeferredValue(searchTerm);
 
-    if (activeFilter === "ADMIN_ACCESS_ONLY" && !isPanelAllowed) {
-      return false;
-    }
-    if (
-      activeFilter === "ADMINS_ONLY" &&
-      r !== "ADMIN" &&
-      r !== "SUPER_ADMIN"
-    ) {
-      return false;
-    }
-    if (
-      activeFilter === "STAFF_ONLY" &&
-      (r === "ADMIN" || r === "SUPER_ADMIN" || isPanelAllowed)
-    ) {
-      return false;
-    }
+  const adminUsers = useMemo(() => {
+    const q = (deferredSearchTerm || "").toLowerCase();
+    return users.filter((u) => {
+      const r = (u.role || "").toUpperCase();
+      const isPanelAllowed =
+        u.isAdminPanelEnabled === true ||
+        r === "SUPER_ADMIN" ||
+        u.email === "admin@aruhomessolution.com";
 
-    if (roleFilter !== "ALL" && r !== roleFilter) {
-      return false;
-    }
-    if (statusFilter !== "ALL" && String(u.status || "ACTIVE").toUpperCase() !== statusFilter) {
-      return false;
-    }
+      if (activeFilter === "ADMIN_ACCESS_ONLY" && !isPanelAllowed) {
+        return false;
+      }
+      if (
+        activeFilter === "ADMINS_ONLY" &&
+        r !== "ADMIN" &&
+        r !== "SUPER_ADMIN"
+      ) {
+        return false;
+      }
+      if (
+        activeFilter === "STAFF_ONLY" &&
+        (r === "ADMIN" || r === "SUPER_ADMIN" || isPanelAllowed)
+      ) {
+        return false;
+      }
 
-    const matchesSearch =
-      !searchTerm ||
-      u.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      u.email?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      u.department?.toLowerCase().includes(searchTerm.toLowerCase());
-    return matchesSearch;
-  });
+      if (roleFilter !== "ALL" && r !== roleFilter) {
+        return false;
+      }
+      if (statusFilter !== "ALL" && String(u.status || "ACTIVE").toUpperCase() !== statusFilter) {
+        return false;
+      }
 
-  const totalAdminsOnly = users.filter(
-    (u) => (u.role || "").toUpperCase() === "ADMIN",
-  ).length;
-  const totalDesigners = users.filter(
-    (u) => (u.role || "").toUpperCase() === "DESIGNER",
-  ).length;
-  const totalSupervisors = users.filter(
-    (u) => (u.role || "").toUpperCase() === "SUPERVISOR",
-  ).length;
-  const totalSales = users.filter(
-    (u) => (u.role || "").toUpperCase() === "SALES",
-  ).length;
-  const totalActiveUsers = users.filter(
-    (u) => String(u.status || "ACTIVE").toUpperCase() === "ACTIVE",
-  ).length;
-  const totalInactiveUsers = users.length - totalActiveUsers;
+      if (!q) return true;
+      return (
+        u.name?.toLowerCase().includes(q) ||
+        u.email?.toLowerCase().includes(q) ||
+        u.department?.toLowerCase().includes(q)
+      );
+    });
+  }, [users, activeFilter, roleFilter, statusFilter, deferredSearchTerm]);
+
+  const {
+    totalAdminsOnly,
+    totalDesigners,
+    totalSupervisors,
+    totalSales,
+    totalActiveUsers,
+    totalInactiveUsers,
+  } = useMemo(() => {
+    let admins = 0;
+    let designers = 0;
+    let supervisors = 0;
+    let sales = 0;
+    let active = 0;
+    for (let i = 0; i < users.length; i++) {
+      const u = users[i];
+      const r = (u.role || "").toUpperCase();
+      if (r === "ADMIN") admins++;
+      else if (r === "DESIGNER") designers++;
+      else if (r === "SUPERVISOR") supervisors++;
+      else if (r === "SALES") sales++;
+      if (String(u.status || "ACTIVE").toUpperCase() === "ACTIVE") active++;
+    }
+    return {
+      totalAdminsOnly: admins,
+      totalDesigners: designers,
+      totalSupervisors: supervisors,
+      totalSales: sales,
+      totalActiveUsers: active,
+      totalInactiveUsers: users.length - active,
+    };
+  }, [users]);
 
   const getRoleBadge = (role) => {
     const r = (role || "").toUpperCase();

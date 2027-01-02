@@ -1,8 +1,10 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
-import { io } from 'socket.io-client';
-import api, { SOCKET_URL } from '../services/api';
+import api from '../services/api';
+import { getSharedSocket } from '../services/socket';
 
-const ConfigContext = createContext(null);
+const ConfigContext =
+  globalThis.__EMS_CONFIG_CONTEXT__ ||
+  (globalThis.__EMS_CONFIG_CONTEXT__ = createContext(null));
 
 const CACHE_KEY = 'ems_app_config';
 
@@ -58,15 +60,8 @@ export function ConfigProvider({ children }) {
 
     let socket;
     try {
-      socket = io(SOCKET_URL, {
-        transports: ['polling', 'websocket'],
-        upgrade: true,
-        reconnection: true,
-        reconnectionDelay: 2000,
-        reconnectionDelayMax: 15000,
-        reconnectionAttempts: 10,
-        timeout: 10000,
-      });
+      socket = getSharedSocket();
+      setSocketConnected(Boolean(socket.connected));
 
       socket.on('connect', () => {
         setSocketConnected(true);
@@ -164,10 +159,7 @@ export function ConfigProvider({ children }) {
     }
 
     return () => {
-      if (socket) {
-        socket.removeAllListeners();
-        socket.disconnect();
-      }
+      // Keep shared socket alive across page transitions
     };
   }, [fetchConfig]);
 

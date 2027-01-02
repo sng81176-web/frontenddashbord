@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { io } from "socket.io-client";
+import { getSharedSocket } from "../services/socket";
 import {
   FileText,
   FileEdit,
@@ -615,28 +615,29 @@ export default function QuotationModule({
     fetchQuotationConfig();
 
     let socket;
-    try {
-      socket = io(SOCKET_URL);
-      socket.on("quotation_config_updated", (updated) => {
-        if (updated) {
-          if (Array.isArray(updated.standaloneAccessoryOptions)) {
-            const list = [...updated.standaloneAccessoryOptions];
-            if (!list.includes("+ Add More")) list.push("+ Add More");
-            setStAccessoryOptions(list);
-          }
-          if (Array.isArray(updated.standaloneHardwareOptions)) {
-            const list = [...updated.standaloneHardwareOptions];
-            if (!list.includes("+ Add More")) list.push("+ Add More");
-            setStAccHardwareOptions(list);
-          }
+    const onConfigUpdated = (updated) => {
+      if (updated) {
+        if (Array.isArray(updated.standaloneAccessoryOptions)) {
+          const list = [...updated.standaloneAccessoryOptions];
+          if (!list.includes("+ Add More")) list.push("+ Add More");
+          setStAccessoryOptions(list);
         }
-      });
+        if (Array.isArray(updated.standaloneHardwareOptions)) {
+          const list = [...updated.standaloneHardwareOptions];
+          if (!list.includes("+ Add More")) list.push("+ Add More");
+          setStAccHardwareOptions(list);
+        }
+      }
+    };
+    try {
+      socket = getSharedSocket();
+      socket.on("quotation_config_updated", onConfigUpdated);
     } catch (e) {
       console.warn("Socket connection error in QuotationModule:", e);
     }
 
     return () => {
-      if (socket) socket.disconnect();
+      if (socket) socket.off("quotation_config_updated", onConfigUpdated);
     };
   }, []);
 

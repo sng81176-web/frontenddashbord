@@ -89,7 +89,7 @@ export function buildQuotationHtml(q) {
   const company = getMasterQuotationCompany(null, q.companyDetails);
 
   const client = q.client || {
-    name: q.customerName || "Valued Client",
+    name: q.customerName || "",
     company: "",
     phone: q.customerPhone || "",
     email: q.customerEmail || "",

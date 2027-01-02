@@ -1,9 +1,11 @@
 import { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { useLocation } from 'react-router-dom';
-import { io } from 'socket.io-client';
-import api, { SOCKET_URL, getPortalScopeFromPath, getPortalKeys } from '../services/api';
+import api, { getPortalScopeFromPath, getPortalKeys } from '../services/api';
+import { getSharedSocket } from '../services/socket';
 
-const AuthContext = createContext(null);
+const AuthContext =
+  globalThis.__EMS_AUTH_CONTEXT__ ||
+  (globalThis.__EMS_AUTH_CONTEXT__ = createContext(null));
 
 const SUPER_EMAIL = 'admin@aruhomesolutions.com';
 
@@ -370,30 +372,20 @@ export function AuthProvider({ children }) {
     if (!user?._id) return;
 
     let socket;
+    const onPermsUpdated = (data) => {
+      if (data && (data.employeeId === user._id || data.employee?._id === user._id)) {
+        refreshUser();
+      }
+    };
+    const onEmpUpdated = (data) => {
+      if (data && (data.employee?._id === user._id || data.userId === user._id)) {
+        refreshUser();
+      }
+    };
     try {
-      socket = io(SOCKET_URL, {
-        autoConnect: true,
-        transports: ['polling', 'websocket'],
-        upgrade: true,
-        reconnection: true,
-        reconnectionDelay: 2000,
-        reconnectionDelayMax: 15000,
-        reconnectionAttempts: 10,
-        timeout: 10000,
-      });
-      socket.on('connect_error', (err) => {
-        console.warn('AuthContext socket connection error:', err?.message);
-      });
-      socket.on('employee_permissions_updated', (data) => {
-        if (data && (data.employeeId === user._id || data.employee?._id === user._id)) {
-          refreshUser();
-        }
-      });
-      socket.on('employee_updated', (data) => {
-        if (data && (data.employee?._id === user._id || data.userId === user._id)) {
-          refreshUser();
-        }
-      });
+      socket = getSharedSocket();
+      socket.on('employee_permissions_updated', onPermsUpdated);
+      socket.on('employee_updated', onEmpUpdated);
     } catch (err) {
       console.warn('AuthContext socket sync warning:', err);
     }
@@ -410,8 +402,8 @@ export function AuthProvider({ children }) {
 
     return () => {
       if (socket) {
-        socket.removeAllListeners();
-        socket.disconnect();
+        socket.off('employee_permissions_updated', onPermsUpdated);
+        socket.off('employee_updated', onEmpUpdated);
       }
       window.removeEventListener('focus', handleFocus);
     };

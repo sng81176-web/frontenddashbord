@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { io } from "socket.io-client";
+import { getSharedSocket } from "../services/socket";
 import LoadingSpinner from "../components/LoadingSpinner";
 import { useAuth } from "../context/AuthContext";
 import AdminLayout from "../layouts/AdminLayout";
@@ -400,18 +400,17 @@ export default function CRMPage() {
   useEffect(() => {
     fetchCRMData(true);
 
-    const socket = io(SOCKET_URL);
+    const socket = getSharedSocket();
+    const onCrmUpdated = () => fetchCRMData(false);
 
-    socket.on("crm_updated", () => {
-      fetchCRMData(false);
-    });
+    socket.on("crm_updated", onCrmUpdated);
 
     const interval = setInterval(() => {
       fetchCRMData(false);
-    }, 15000);
+    }, 30000);
 
     return () => {
-      socket.disconnect();
+      socket.off("crm_updated", onCrmUpdated);
       clearInterval(interval);
     };
   }, [activeTab, leadStatusFilter, leadSourceFilter, assignedEmployeeFilter, campaignFilter, startDateFilter, endDateFilter]);

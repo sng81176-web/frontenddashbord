@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import AdminAppLayout from '../layouts/AdminAppLayout';
 import api from '../../services/api';
 
@@ -10,10 +10,20 @@ export default function AdminReportsPage() {
   const [funnelSummary, setFunnelSummary] = useState(null);
   const [reportData, setReportData] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(15);
 
   useEffect(() => {
+    setCurrentPage(1);
     fetchReport();
   }, [reportType, dateRange, startDate, endDate]);
+
+  const totalPages = Math.max(1, Math.ceil(reportData.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const pagedReportData = useMemo(() => {
+    const start = (safePage - 1) * pageSize;
+    return reportData.slice(start, start + pageSize);
+  }, [reportData, safePage, pageSize]);
 
   const fetchReport = async () => {
     setLoading(true);
@@ -123,8 +133,8 @@ export default function AdminReportsPage() {
                 </tr>
               </thead>
               <tbody>
-                {reportData.map((row, idx) => (
-                  <tr key={idx} style={styles.tr}>
+                {pagedReportData.map((row, idx) => (
+                  <tr key={(safePage - 1) * pageSize + idx} style={styles.tr}>
                     {Object.values(row).slice(0, 7).map((val, i) => (
                       <td key={i} style={styles.td}>
                         {typeof val === 'object' ? JSON.stringify(val) : String(val)}
@@ -134,6 +144,48 @@ export default function AdminReportsPage() {
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+        {!loading && reportData.length > 0 && (
+          <div style={styles.paginationBar}>
+            <div style={{ fontSize: 12.5, color: '#64748B', fontWeight: 600 }}>
+              Showing {(safePage - 1) * pageSize + 1}–{Math.min(safePage * pageSize, reportData.length)} of {reportData.length}
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <select
+                value={pageSize}
+                onChange={(e) => {
+                  setPageSize(Number(e.target.value));
+                  setCurrentPage(1);
+                }}
+                style={{ ...styles.select, padding: '5px 10px', fontSize: 12 }}
+                title="Rows per page"
+              >
+                <option value={10}>10 / page</option>
+                <option value={15}>15 / page</option>
+                <option value={25}>25 / page</option>
+                <option value={50}>50 / page</option>
+              </select>
+              <button
+                type="button"
+                disabled={safePage <= 1}
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                style={{ ...styles.pageBtn, opacity: safePage <= 1 ? 0.5 : 1, cursor: safePage <= 1 ? 'not-allowed' : 'pointer' }}
+              >
+                Previous
+              </button>
+              <span style={{ fontSize: 12.5, fontWeight: 700, color: '#1E293B' }}>
+                Page {safePage} of {totalPages}
+              </span>
+              <button
+                type="button"
+                disabled={safePage >= totalPages}
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                style={{ ...styles.pageBtn, opacity: safePage >= totalPages ? 0.5 : 1, cursor: safePage >= totalPages ? 'not-allowed' : 'pointer' }}
+              >
+                Next
+              </button>
+            </div>
           </div>
         )}
       </div>
@@ -151,4 +203,6 @@ const styles = {
   th: { padding: '12px 14px', fontSize: 11, fontWeight: 700, color: '#64748B', textTransform: 'uppercase' },
   tr: { borderBottom: '1px solid #F1F5F9' },
   td: { padding: '14px', color: '#334155' },
+  paginationBar: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 16px', borderTop: '1px solid #E2E8F0', background: '#F8FAFC', flexWrap: 'wrap', gap: 10 },
+  pageBtn: { padding: '6px 12px', borderRadius: 6, border: '1px solid #CBD5E1', background: '#FFFFFF', color: '#1E293B', fontSize: 12.5, fontWeight: 600 },
 };

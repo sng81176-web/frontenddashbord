@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { io } from 'socket.io-client';
+import { getSharedSocket } from '../services/socket';
 import AdminLayout from '../layouts/AdminLayout';
 import DriveImage from '../components/DriveImage';
 import LoadingSpinner from '../components/LoadingSpinner';
@@ -105,12 +105,17 @@ export default function TaskManagementPage({ LayoutComponent = AdminLayout }) {
   useEffect(() => {
     fetchData(true);
 
-    const socket = io(SOCKET_URL);
-    socket.on('task:created', () => fetchData(false));
-    socket.on('task:updated', () => fetchData(false));
-    socket.on('dashboard_updated', () => fetchData(false));
+    const socket = getSharedSocket();
+    const onRefresh = () => fetchData(false);
+    socket.on('task:created', onRefresh);
+    socket.on('task:updated', onRefresh);
+    socket.on('dashboard_updated', onRefresh);
 
-    return () => socket.disconnect();
+    return () => {
+      socket.off('task:created', onRefresh);
+      socket.off('task:updated', onRefresh);
+      socket.off('dashboard_updated', onRefresh);
+    };
   }, []);
 
   const handleCreateTask = async (e) => {

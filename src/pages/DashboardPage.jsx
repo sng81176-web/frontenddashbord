@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { io } from "socket.io-client";
+import { getSharedSocket } from "../services/socket";
 import LoadingSpinner from "../components/LoadingSpinner";
 import { useAuth } from "../context/AuthContext";
 import AdminLayout from "../layouts/AdminLayout";
@@ -45,42 +45,29 @@ export default function DashboardPage() {
   useEffect(() => {
     fetchDashboardData(true);
 
-    const socket = io(SOCKET_URL);
+    const socket = getSharedSocket();
+    const onRefresh = () => fetchDashboardData(false);
 
-    socket.on("dashboard_updated", () => {
-      fetchDashboardData(false);
-    });
-
-    socket.on("transaction_created", () => {
-      fetchDashboardData(false);
-    });
-
-    socket.on("crm_updated", () => {
-      fetchDashboardData(false);
-    });
-
-    socket.on("attendance_updated", () => {
-      fetchDashboardData(false);
-    });
-
-    socket.on("quotation_updated", () => {
-      fetchDashboardData(false);
-    });
-
-    socket.on("user_logged_in", () => {
-      fetchDashboardData(false);
-    });
-
-    socket.on("employee_updated", () => {
-      fetchDashboardData(false);
-    });
+    socket.on("dashboard_updated", onRefresh);
+    socket.on("transaction_created", onRefresh);
+    socket.on("crm_updated", onRefresh);
+    socket.on("attendance_updated", onRefresh);
+    socket.on("quotation_updated", onRefresh);
+    socket.on("user_logged_in", onRefresh);
+    socket.on("employee_updated", onRefresh);
 
     const interval = setInterval(() => {
       fetchDashboardData(false);
-    }, 12000);
+    }, 30000);
 
     return () => {
-      socket.disconnect();
+      socket.off("dashboard_updated", onRefresh);
+      socket.off("transaction_created", onRefresh);
+      socket.off("crm_updated", onRefresh);
+      socket.off("attendance_updated", onRefresh);
+      socket.off("quotation_updated", onRefresh);
+      socket.off("user_logged_in", onRefresh);
+      socket.off("employee_updated", onRefresh);
       clearInterval(interval);
     };
   }, []);

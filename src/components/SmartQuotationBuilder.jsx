@@ -460,12 +460,12 @@ export default function SmartQuotationBuilder({
     status: initialQuotation?.status || "Draft",
     leadId: linkedLeadId || undefined,
     client: {
-      name: clientName.trim() || "Client",
+      name: clientName.trim(),
       phone: clientPhone.trim(),
       email: clientEmail.trim(),
       address: siteAddress.trim(),
     },
-    projectTitle: projectName.trim() || `${clientName.trim() || "Interior"} Project`,
+    projectTitle: projectName.trim() || (clientName.trim() ? `${clientName.trim()} Project` : ""),
     projectType: selectedCategory,
     siteLocation: siteAddress.trim(),
     items: scopeItems,
@@ -531,7 +531,7 @@ export default function SmartQuotationBuilder({
     const rawPhone = String(q.client?.phone || "").replace(/\D/g, "");
     const phone = rawPhone.length === 10 ? `91${rawPhone}` : rawPhone;
     const msg = [
-      `Hello ${q.client?.name || "Client"},`,
+      q.client?.name ? `Hello ${q.client.name},` : "Hello,",
       `Quotation: ${q.quotationNumber}`,
       `Project: ${q.projectTitle}`,
       `Total: ${formatINR(q.pricing.grandTotal)}`,
@@ -612,7 +612,7 @@ export default function SmartQuotationBuilder({
                       setClientPhone(found.phone || "");
                       setClientEmail(found.email || "");
                       setSiteAddress(found.location || found.address || "");
-                      if (!projectName) setProjectName(`${found.name || "Client"} Interior Project`);
+                      if (!projectName && found.name) setProjectName(`${found.name} Interior Project`);
                     }
                   }}
                   style={ui.input}
